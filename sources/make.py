@@ -61,9 +61,9 @@ def sound(ring):
 
 def named(ch): return ('uni%04X' if ord(ch) < 0x10000 else 'u%X') % ord(ch)
 
-def titled(fb, family, look, thanks=''):
+def titled(fb, family, look, thanks='', number=VERSION):
     plain = family.replace(' ', '')
-    fb.setupNameTable(dict(copyright='Copyright 2026 The Gothic Web Project Authors' + thanks, familyName=family, styleName=look, uniqueFontIdentifier=f'{plain}-{look} {VERSION}', fullName=family if look == 'Regular' else f'{family} {look}', version='Version ' + VERSION, psName=f'{plain}-{look}', designer='Rapier', vendorURL='https://rapier.website', licenseDescription='This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org', licenseInfoURL='https://openfontlicense.org'))
+    fb.setupNameTable(dict(copyright='Copyright 2026 The Gothic Web Project Authors' + thanks, familyName=family, styleName=look, uniqueFontIdentifier=f'{plain}-{look} {number}', fullName=family if look == 'Regular' else f'{family} {look}', version='Version ' + number, psName=f'{plain}-{look}', designer='Rapier', vendorURL='https://rapier.website', licenseDescription='This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org', licenseInfoURL='https://openfontlicense.org'))
 
 def sliced(path, out, file, family, weight, slices=SLICES):
     css, done = [], set()

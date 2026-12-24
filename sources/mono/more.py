@@ -15,12 +15,13 @@ def more(t, w, draw, track):
     def bent(f, spot, flip=False):
         n = len(s.P); f(); s.P[n:] = [[[spot(*p) for p in c][::-1 if flip else 1] for c in (k[::-1] if flip else k)] for k in s.P[n:]]
     def moved(f, dx=0, dy=0): bent(f, lambda x, y: (x + dx, y + dy))
-    def turned(f, dy): bent(f, lambda x, y: (600 - x, dy - y))
+    def over_end(f, spot): s.up *= -1; bent(f, spot); s.up *= -1
+    def turned(f, dy): over_end(f, lambda x, y: (600 - x, dy - y))
     def mirrored(f): bent(f, lambda x, y: (600 - x, y), True)
     def spun(f, angle, x0=300, y0=312): c, d = cos(radians(angle)), sin(radians(angle)); bent(f, lambda x, y: (x0 + (x - x0) * c - (y - y0) * d, y0 + (x - x0) * d + (y - y0) * c))
     def penned(f, a, b=None): keep = s.V, s.B; s.V, s.B = a, b or a; f(); s.V, s.B = keep
     def little(ch, x, y, k, light=540, heavy=760, ky=None): s.P += [[[(x + a * k, y + b * (ky or k)) for a, b in c] for c in p] for p in draw(ch, mix(light, heavy))]
-    def gem(x, y, r): poly([(x - r, y), (x, y + r), (x + r, y), (x, y - r)])
+    def gem(x, y, r): s.gem(x, y, r)
     def both(*fs): return lambda: [f() for f in fs]
     def bar(y, a, b, f=1): box(a, y - B * f / 2, b, y + B * f / 2)
     def post(x, a, b, f=1): box(x - V * f / 2, a, x + V * f / 2, b)
@@ -45,7 +46,7 @@ def more(t, w, draw, track):
     def tail(x, neck=.74): f = .74; box(x - V * neck / 2, -92, x + V * neck / 2, 8); run([(x - V * neck / 2, -92, 0), (x + 24, -92, 0), (x + 82, -148, -90), (x + 24, -204, 180), (x - 100, -204, 180)], f=f)
     def hook(x): run([(x, 12, -130), (x - 66, -116, -90), (x - 4, -210 + B * .4, 0), (x + 66, -210 + B * .4, 0)], f=.8)
     def under(x): bent(old[','], lambda a, b: (x + (a - 300) * .72, -76 + (b - 2 * dl) * .62))
-    def over(x): bent(old[','], lambda a, b: (x - (a - 300) * .72, 604 - (b - 2 * dl) * .62 - 2 * dl * .0))
+    def over(x): over_end(old[','], lambda a, b: (x - (a - 300) * .72, 604 - (b - 2 * dl) * .62 - 2 * dl * .0))
     def side(x, lo): flat(x - 14, lo, x + 24, A, .76)
     MARKS = {'\u0300': grave, '\u0301': acute, '\u0302': roof, '\u0303': wave, '\u0304': level, '\u0306': cup, '\u0307': dot, '\u0308': twins, '\u030a': halo, '\u030b': pair, '\u030c': lambda x, dy=0: roof(x, dy, True)}
     def marked(base, mark):
@@ -98,7 +99,7 @@ def more(t, w, draw, track):
     def angle(x, a, b, d=1, f=.9): path([(x + d * a, 276 + b), (x, 276), (x + d * a, 276 - b)], f=f)
     def quote(d): n = d * (dl + 12); return n
     def raised(x): moved(old[','], x, C + 22 - 2 * dl)
-    def lifted(x): bent(old[','], lambda a, b: (600 - a + x, C + 22 - 2 * dl + (2 * dl - b)))
+    def lifted(x): over_end(old[','], lambda a, b: (600 - a + x, C + 22 - 2 * dl + (2 * dl - b)))
     def sealed(ch, L, R, lo, hi, k):
         around(L, R, lo, hi, mix(.62, .64)); little(ch, m - 300 * k, (lo + hi) / 2 - 355 * k, k, 600, 840)
     def fraction(a, b): return lambda: (little(a, -6, 384, .46, 600, 860), little(b, 330, 0, .46, 600, 860), flat(92, 0, 508, C, mix(.62, .64)))

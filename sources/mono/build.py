@@ -7,9 +7,8 @@ from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates, flagOverlap
 from fontTools.ttLib.tables.ttProgram import Program
 from fontTools.varLib import build as merge, instancer
 from make import named, sliced, titled
-from rules import VERSION
 from .letters import draw
-from .rules import EM, EMPTY, FAMILY, GEIST, LINE, SMALL, SPARE, STRIKE, TALL, UNDER, WEIGHTS, WIDE, characters
+from .rules import EM, EMPTY, FAMILY, GEIST, LINE, SMALL, SPARE, STRIKE, TALL, UNDER, VERSION, WEIGHTS, WIDE, characters
 
 PLAIN = FAMILY.replace(' ', '')
 ENDS = min(WEIGHTS), max(WEIGHTS)
@@ -40,7 +39,7 @@ def masters():
         fb = FontBuilder(EM, isTTF=True); fb.setupGlyphOrder(list(drawn)); fb.setupCharacterMap(names)
         made = {n: g[i] for n, g in drawn.items()}; fb.setupGlyf(made)
         for g in made.values(): g.recalcBounds(fb.font['glyf'])
-        fb.setupHorizontalMetrics({n: (WIDE, g.xMin if g.numberOfContours else 0) for n, g in made.items()}); fb.setupHorizontalHeader(ascent=LINE[0], descent=LINE[1]); titled(fb, FAMILY, WEIGHTS[weight], GEIST)
+        fb.setupHorizontalMetrics({n: (WIDE, g.xMin if g.numberOfContours else 0) for n, g in made.items()}); fb.setupHorizontalHeader(ascent=LINE[0], descent=LINE[1]); titled(fb, FAMILY, WEIGHTS[weight], GEIST, VERSION)
         fb.setupOS2(version=4, sTypoAscender=LINE[0], sTypoDescender=LINE[1], sTypoLineGap=0, usWinAscent=SPARE[0], usWinDescent=SPARE[1], usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=TALL, yStrikeoutPosition=STRIKE[0], yStrikeoutSize=STRIKE[1], fsSelection=0xC0)
         fb.font['OS/2'].panose.bFamilyType = 2; fb.font['OS/2'].panose.bProportion = 9
         fb.setupPost(isFixedPitch=1, underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800); yield weight, fb.font

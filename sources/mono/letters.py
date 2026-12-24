@@ -33,6 +33,8 @@ def across(c, d, h):
         x = (p[3][0] + r[3][0]) / 2
     return (p, r)
 
+RISE, SLIM, FULL = 1 / 3, 2 / 3, 1.14
+
 class Pen:
 
     def __init__(s, w):
@@ -41,6 +43,7 @@ class Pen:
         s.V, s.B = (mix(86, 136), mix(80, 114))
         s.h = 0
         s.P = []
+        s.up = RISE
 
     def thick(s, a, b, f=1):
         dx, dy = (b[0] - a[0], b[1] - a[1])
@@ -65,6 +68,12 @@ class Pen:
 
     def box(s, a, b, c, d):
         s.poly([(a, b), (a, d), (c, d), (c, b)])
+
+    def gem(s, x, y, h, w=None):
+        if w is None:
+            h *= FULL
+            w = h * SLIM
+        s.poly([(x - w, y + h * s.up), (x, y + h), (x + w, y + h * s.up), (x, y - h)])
 
     def path(s, pts, shut=False, cut=(0, 0), f=1):
         n = len(pts)
@@ -274,7 +283,7 @@ def _swiss():
 
     def dot(s, x, y):
         d = s.V * 0.5 + 36
-        s.poly([(x - d, y), (x, y + d), (x + d, y), (x, y - d)])
+        s.gem(x, y, d)
 
     @on('r')
     def r(s, q):
@@ -363,7 +372,9 @@ def _swiss():
     @on(',')
     def comma(s, q):
         d = s.V * 0.5 + 36
-        s.poly([(m - d, d), (m, 2 * d), (m + d, d), (m - d * 0.12, -d * 1.5), (m - d * 1.0, -d * 1.5), (m - d * 0.2, d * 0.2)])
+        h = d * FULL
+        y, w = (d + h * s.up, h * SLIM)
+        s.poly([(m - w, y), (m, d + h), (m + w, y), (m - d * 0.12, -d * 1.5), (m - d * 0.96, -d * 1.5), (m - w * 0.2, d - h + h * (1 + s.up) * 0.2)])
 
     @on(';')
     def semi(s, q):
@@ -408,7 +419,7 @@ def _swiss():
         bar(s, z(80, 68), z(560, 570), B / 2)
         bar(s, z(90, 78), x + v, X - B / 2)
         s.box(x - v, 0, x + v, X)
-        dot(s, x, X + z(56, 34) + s.V * 0.5 + 36)
+        dot(s, x, X + z(60, 40) + s.V * 0.5 + 36)
 
     @on('j')
     def j_(s, q):
@@ -416,7 +427,7 @@ def _swiss():
         x = z(398, 401)
         bar(s, z(120, 103), x + v, X - B / 2)
         s.run([(x, X, -90), (x, z(4, 40), -90), (z(284, 260), -150 + B / 2, 180), (z(110, 98), -150 + B / 2, 180)])
-        dot(s, x, X + z(56, 34) + s.V * 0.5 + 36)
+        dot(s, x, X + z(60, 40) + s.V * 0.5 + 36)
 
     @on('L')
     def L_(s, q):
@@ -711,7 +722,7 @@ def _swiss():
         if c == '0':
             h = 122
             w = h * TAN
-            s.poly([(m - w, 355), (m, 355 + h), (m + w, 355), (m, 355 - h)])
+            s.gem(m, 355, h, w)
         if c == 'Q':
             w = s.V * 1.04
             y0, y1 = (226, -112)
@@ -850,7 +861,7 @@ def _swiss():
         l, r, b, t = edges(s, 62, 542, 0, C + U)
         s.run([(l, 476, 90), (m, t, 0), (r, C + U - RY * 0.8, -90), (z(384, 376, q), z(362, 370, q), 214), (m, z(226, 240, q), -90), (m, z(200, 222, q), -90)], cut=(('r', NH), 0))
         d = s.V * 0.5 + 36
-        s.poly([(m - d, d), (m, 2 * d), (m + d, d), (m, 0)])
+        s.gem(m, d, d)
 
     @of('PRB')
     def P_(s, q, c):
@@ -948,7 +959,7 @@ def draw(c, w):
     st = lambda x, a, z: s.box(x - v, a, x + v, z)
     ba = lambda y, a, z: s.box(a, y - B / 2, z, y + B / 2)
     dl = V * 0.5 + 36
-    dia = lambda x, y: poly([(x - dl, y), (x, y + dl), (x + dl, y), (x, y - dl)])
+    dia = lambda x, y: s.gem(x, y, dl)
     line = lambda x0, y0, x1, y1, cut=(0, 0), f=1: run([(x0, y0, math.degrees(math.atan2(y1 - y0, x1 - x0))), (x1, y1, math.degrees(math.atan2(y1 - y0, x1 - x0)))], cut, f)
 
     class Oval:
