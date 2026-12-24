@@ -171,7 +171,7 @@ def strokes(track):
     def four(s, z, c):
         y, x = STOP + s.B / 2, RIGHT - z(77, 60) - s.V / 2; top, low = x + s.V / 2, STOP + s.B - 1; w = s.V
         for _ in range(8): w = across(s, top - w / 2 - LEFT - w / 2, CAP - low)
-        post(s, x, 0, CAP); bar(s, LEFT, RIGHT, y); s.slant(LEFT + w / 2, low, top - w / 2, CAP)
+        post(s, x, 0, CAP); bar(s, LEFT, RIGHT, y); flow(s, [(top - across(s, tan(radians(z(19, 22))), 1) / 2, CAP, -90 - z(19, 22)), (LEFT + across(s, tan(radians(z(46, 42))), 1) / 2, low, -90 - z(46, 42))], (1, 1))
 
     @on('r')
     def r_(s, z, c):
@@ -338,6 +338,6 @@ def strokes(track):
         loop(s, l, r - z(14, 10), lo, hi, f)
 
     @on('7')
-    def seven(s, z, c): w = across(s, TILT, 1); x = RIGHT - w / 2; s.box(LEFT, CAP - s.B, RIGHT, CAP); s.slant(x - (CAP - s.B + 1) * TILT, 0, x, CAP - s.B + 1)
+    def seven(s, z, c): b = s.B / 2; s.box(LEFT, CAP - s.B, RIGHT, CAP); flow(s, [(RIGHT - across(s, tan(radians(33.3)), 1) / 2, CAP - 2 * b + 1, -123.3), (z(236, 238), 0, -92)], (1, 1))
 
     return G
