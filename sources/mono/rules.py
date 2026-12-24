@@ -1,4 +1,4 @@
-FAMILY, VERSION = 'Gothic Web Mono', '1.101'
+FAMILY, VERSION = 'Gothic Web Mono', '1.102'
 EM, WIDE = 1000, 600
 WEIGHTS = {400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold'}
 LINE = 1005, -295

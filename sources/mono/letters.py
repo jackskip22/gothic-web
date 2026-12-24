@@ -488,20 +488,6 @@ def _swiss():
         s.poly([(300 - w / 2 - 355 * TAN, 0), (300 + w / 2 - 355 * TAN, 0), (300 + w / 2 + 355 * TAN, C), (300 - w / 2 + 355 * TAN, C)])
 
 
-    @of('7')
-    def seven(s, q, c):
-        V, B = (s.V, s.B)
-        w = V / math.cos(math.radians(22.2))
-        h = C - B
-        x1 = 546
-        x0 = x1 - w
-        d = C * TAN
-        s.poly([(54, C), (x1, C), (x1, C - B * 0.55), (x1 - (C - B * 0.55) * TAN, 0), (x1 - (C - B * 0.55) * TAN - w, 0), (x1 - w - B * 0.45 * TAN, h), (54, h)])
-
-    def snake(s, l, r, b, t, high, tall, mid, i, k):
-        top, low, g = (t + mid) / 2, (b + mid) / 2, .76
-        s.run([(r - i, high - 80, 90, k, k), (m, t, 180, k, k), (l + i, top, -90, k, g), (m, mid, -11.1, k, k), (r, low, -90, g, k), (m, b, 180, k, k), (l, tall - high + 80, 90, k, k)], cut=(('r', high), ('r', tall - high)))
-
     @of('PRB')
     def P_(s, q, c):
         L = z(84, 70, q)
