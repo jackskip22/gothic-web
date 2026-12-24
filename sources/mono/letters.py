@@ -289,11 +289,6 @@ def _swiss():
     def mirror(s):
         s.P[:] = [[tuple(((600 - x, y) for x, y in k))[::-1] for k in p][::-1] for p in s.P]
 
-    @on('&')
-    def amp(s, q):
-        z, V, B, v, T, b = tools(s, q)
-        s.run([(z(530, 514), 0, 129.3), (z(212, 214), z(385, 372), 129.3), (z(133, 140), z(564, 556), 90), (z(262, 268), C + O - B / 2, 0), (z(383, 384), z(571, 562), -90), (z(247, 250), z(404, 398), -147), (z(20, 16) + v, z(176, 184), -90), (z(246, 250), b, 0), (z(520, 512), z(314, 312), 86)], cut=(('y', 0), 0), f=z(1, 0.93))
-
     @on(',')
     def comma(s, q):
         d = s.V * 0.5 + 36
@@ -479,74 +474,8 @@ def _swiss():
         return (L + V / 2, R - V / 2, lo + B / 2, hi - B / 2)
     z = lambda a, b, q: a + (b - a) * q
 
-    @of('OQ0')
-    def O_(s, q, c):
-        l, r, b, t = edges(s, *((50, 550) if c == '0' else (42, 558)), -U, C + U)
-        track(s, [(l, b), (l, t), (r, t), (r, b)], True, rx=400, ry=400, k=.6)
-        if c == '0':
-            h = 122
-            w = h * TAN
-            s.gem(m, 355, h, w)
-        if c == 'Q':
-            w = s.V * 1.04
-            y0, y1 = (226, -112)
-            x = m + 36
-            d = (y0 - y1) * TAN
-            s.poly([(x - w / 2, y0), (x + w / 2, y0), (x + w / 2 + d, y1), (x - w / 2 + d, y1)])
-
-    @of('C')
-    def C_(s, q, c):
-        l, r, b, t = edges(s, 42, 548, -U, C + U)
-        track(s, [(r, 460), (r, t), (l, t), (l, b), (r, b), (r, 250)], hook=(NH, C - NH))
-
-    @of('G')
-    def G_(s, q, c):
-        l, r, b, t = edges(s, 42, 552, -U, C + U)
-        y = 330
-        track(s, [(r, 460), (r, t), (l, t), (l, b), (r, b), (r, y, 0), (m, y)], hook=(NH, None))
-
-    @of('D')
-    def D_(s, q, c):
-        l, r, b, t = edges(s, z(84, 70, q), 560, 0, C)
-        track(s, [(l, b, 0), (l, t, 0), (r, t), (r, b)], True, rx=z(330, 300, q), ry=400, k=.6)
-
-    @of('U')
-    def U_(s, q, c):
-        l, r, b, t = edges(s, 54, 546, -U, C)
-        track(s, [(l, C), (l, b), (r, b), (r, C)])
-
-    @of('J')
-    def J_(s, q, c):
-        l, r, b, t = edges(s, 46, 516, -U, C)
-        track(s, [(r, C), (r, b), (l, b), (l, 250)], hook=(None, C - NH))
-
-    @of('o')
-    def o_(s, q, c):
-        l, r, b, t = edges(s, 56, 544, -O, X + O)
-        track(s, [(l, b), (l, t), (r, t), (r, b)], True)
-
-    @of('c')
-    def c_(s, q, c):
-        l, r, b, t = edges(s, 62, 540, -O, X + O)
-        track(s, [(r, 300), (r, t), (l, t), (l, b), (r, b), (r, 230)], hook=(LH, X - LH))
-
-    @of('e')
-    def e_(s, q, c):
-        l, r, b, t = edges(s, 58, 542, -O, X + O)
-        y = 268
-        track(s, [(l, y), (r, y, 0), (r, t), (l, t), (l, b), (r, b), (r, 230)], hook=(None, X - LH))
-
     def mirror(s):
         s.P[:] = [[tuple(((600 - x, y) for x, y in k))[::-1] for k in p][::-1] for p in s.P]
-
-    @of('$')
-    def dollar(s, q, c):
-        s.V *= 0.95
-        s.B *= 0.95
-        B = s.B
-        S_(s, q, 'S')
-        s.P[:] = [[tuple(((x, 355 + (y - 355) * 0.93) for x, y in k)) for k in p] for p in s.P]
-        s.box(m - B * 0.46, -90, m + B * 0.46, 800)
 
     @of('%')
     def pct(s, q, c):
@@ -558,31 +487,6 @@ def _swiss():
             track(s, [(l, b), (l, t), (r, t), (r, b)], True, f=f)
         s.poly([(300 - w / 2 - 355 * TAN, 0), (300 + w / 2 - 355 * TAN, 0), (300 + w / 2 + 355 * TAN, C), (300 - w / 2 + 355 * TAN, C)])
 
-
-    @of('69')
-    def nine(s, q, c):
-        l, r, b, t = edges(s, 50, 550, -16, C + 16)
-        y = 266 + s.B / 2
-        track(s, [(l, y), (l, t), (r, t), (r, y)], True)
-        track(s, [(r, C - 200), (r, b), (l, b), (l, 250)], hook=(None, C - NH))
-        if c == '6':
-            s.P[:] = [[tuple(((600 - x, C - y) for x, y in k)) for k in p] for p in s.P]
-
-    @of('8')
-    def eight(s, q, c):
-        l, r, b, t = edges(s, 50, 550, -16, C + 16)
-        i = z(30, 16, q)
-        y = 378
-        track(s, [(l + i, y), (l + i, t), (r - i, t), (r - i, y)], True)
-        track(s, [(l, b), (l, y), (r, y), (r, b)], True)
-
-    @of('3')
-    def three(s, q, c):
-        l, r, b, t = edges(s, 50, 550, -16, C + 16)
-        i = z(26, 14, q)
-        y = 378
-        track(s, [(l + i - 8, 500), (l + i - 8, t), (r - i, t), (r - i, y), (240, y)], hook=(NH, None))
-        track(s, [(240, y), (r, y), (r, b), (l - 4, b), (l - 4, 250)], hook=(None, C - NH))
 
     @of('7')
     def seven(s, q, c):
@@ -597,21 +501,6 @@ def _swiss():
     def snake(s, l, r, b, t, high, tall, mid, i, k):
         top, low, g = (t + mid) / 2, (b + mid) / 2, .76
         s.run([(r - i, high - 80, 90, k, k), (m, t, 180, k, k), (l + i, top, -90, k, g), (m, mid, -11.1, k, k), (r, low, -90, g, k), (m, b, 180, k, k), (l, tall - high + 80, 90, k, k)], cut=(('r', high), ('r', tall - high)))
-
-    @of('S')
-    def S_(s, q, c):
-        snake(s, *edges(s, z(58, 48, q), z(542, 552, q), -U, C + U), NH, C, 362, z(16, 10, q), .59)
-
-    @of('s')
-    def s_(s, q, c):
-        snake(s, *edges(s, z(92, 68, q), z(508, 532, q), -O, X + O), LH, X, 267, z(6, 6, q), .6)
-
-    @of('?')
-    def query(s, q, c):
-        l, r, b, t = edges(s, 62, 542, 0, C + U)
-        s.run([(l, 476, 90), (m, t, 0), (r, C + U - RY * 0.8, -90), (z(384, 376, q), z(362, 370, q), 213.3), (m, z(226, 240, q), -90), (m, z(200, 222, q), -90)], cut=(('r', NH), 0))
-        d = s.V * 0.5 + 36
-        s.gem(m, d, d)
 
     @of('PRB')
     def P_(s, q, c):
@@ -631,14 +520,6 @@ def _swiss():
             y = 370
             track(s, [(a, t), (r - 22, t), (r - 22, y), (a, y)], rx=202, k=.6)
             track(s, [(a, y), (r, y), (r, b), (a, b)], rx=218, k=.6)
-
-    @of('2')
-    def two(s, q, c=None):
-        l, r, b, t = edges(s, 50, 550, 0, C + 16)
-        i = z(18, 10, q)
-        V, B = (s.V, s.B)
-        s.run([(l, 476, 90), (m, t, 0), (r - i, C + 16 - RY * 0.82, -90), (z(330, 328, q), z(322, 322, q), -146.7), (l, B + 2, -90), (l, 0, -90)], cut=(('r', NH), 0))
-        s.box(50, 0, 546, B)
 
     G['.'] = lambda s, q: dot(s, 300, s.V * 0.5 + 36)
     G[':'] = lambda s, q: (dot(s, 300, s.V * 0.5 + 36), dot(s, 300, X - (s.V * 0.5 + 36)))
