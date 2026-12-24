@@ -1,0 +1,33 @@
+{
+  "name": "gothic-web",
+  "version": "1.0.0",
+  "description": "A Japanese and Latin font in seven styles",
+  "license": "OFL-1.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackskip22/gothic-web.git"
+  },
+  "homepage": "https://github.com/jackskip22/gothic-web#readme",
+  "author": "Rapier (https://rapier.website)",
+  "keywords": [
+    "font",
+    "typeface",
+    "japanese",
+    "kanji",
+    "kana",
+    "gothic",
+    "display",
+    "interface",
+    "monospace",
+    "code",
+    "variable-font",
+    "neon",
+    "webfont"
+  ],
+  "style": "gothic-web.css",
+  "files": [
+    "gothic-web.css",
+    "fonts/webfonts",
+    "OFL.txt"
+  ]
+}
