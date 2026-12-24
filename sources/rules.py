@@ -1,8 +1,8 @@
-FAMILY, VERSION = 'Gothic Web', '1.000'
+FAMILY, VERSION = 'Gothic Web', '1.100'
 STYLES = 'Edge', 'Blade', 'Shadow', 'Neon', 'Retro'
 NAMES = {s: (f'{FAMILY} {s}', 'Regular', 400) for s in STYLES}
 SHAPES = '★♥◆◇■□▲▼●○'
-SYMBOLS = '🕸✝🕯☾⚡☀⛩㐂🗻⌖👁☢\uE000🌐🛜🮰⌘♠♣🪦🗝🌹⏳🌸🌊👹🚃🏯💿⚙⚛🧬🛰∞💎☥☯🛸🔥❄☄🦋📷🗡⚜🪬\uE003✠☨☩✛✚☉☿♄🜔🜍🜁🜂🜃🜄∴◐◎◉⊗⊕☊⚭⚲⏚⌬⌁⎈⟁\uE001⍟❖✴⬡⏏⏦⚖\uE002\uE004\uE005\uE006\uE007🐍♃♆♅♇⚸⚳⚴⚷☦✞♰⛨⏣⎊\uE008\uE009'
+SYMBOLS = '🕸✝☀⛩㐂👁🌐⌘🗝🌸👹🏯∞💎☥🦋🗡🪬✠☨☩✚☿♄🜍⚲⏚⟁\uE001✴⚖\uE002🐍♃♆♅♇⚳⚴⚷☦✞\uE009\uE010\uE00B☧\uE00A\uE00C\uE00D\uE00E⚕\uE00F⳨🕈\uE011\uE012✷\uE013\uE014\uE016\uE017🪜\uE019\uE01A\uE01B\uE01C\uE01D\uE01E\uE01F\uE020\uE021\uE022🚪\uE023\uE024\uE025\uE018'
 KEEP = '←→+÷±¥€†‡'
 MEANT = '🐍☯'
 DRAWN, PICTURES, SHEET, MARK = 'drawn.txt', 'symbols.txt', 'gothic-web.css', 1

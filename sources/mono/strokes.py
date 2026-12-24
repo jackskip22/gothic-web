@@ -1,0 +1,303 @@
+from math import atan2, cos, degrees, hypot, radians, sin, tan
+from .flow import flow
+
+CAP, LOW, DEEP, OVER, MID, WAIST, AXIS = 710, 530, -164, 12, 300, 370, 300
+FOOT, HEAD, HIGH = -140, 780, 562
+UP, FALL, LIFT = 78.9, 101.1, 22.2
+turn = lambda n: tan(radians(11.1 * n))
+TILT = turn(2)
+
+def strokes(track):
+    G = {}
+
+    def on(signs):
+        def keep(f):
+            for c in signs: G[c] = lambda s, q, c=c: f(s, lambda a, b: a + (b - a) * q, c)
+            return f
+        return keep
+
+    def bar(s, a, b, y, f=1): s.box(a, y - s.B * f / 2, b, y + s.B * f / 2)
+    def post(s, x, a, b, f=1): s.box(x - s.V * f / 2, a, x + s.V * f / 2, b)
+    def across(s, dx, dy, f=1): return s.thick((0, 0), (dx, dy), f) * hypot(dx, dy) / abs(dy)
+    def upright(s, dx, dy, f=1): return s.thick((0, 0), (dx, dy), f) * hypot(dx, dy) / abs(dx)
+    def twin(s, a, y0, b, y1, f=1): s.slant(a, y0, b, y1, f); s.slant(600 - a, y0, 600 - b, y1, f)
+
+    def peak(s, edge, y0, y1, f=1):
+        w = s.V
+        for _ in range(8): a, b = edge + w / 2, MID + w / 2 - f * (59 + (s.V - 77) * .4); w = across(s, b - a, y1 - y0, f)
+        twin(s, a, y0, b, y1, f); return a, b, w
+
+    def leant(s, slope, y0, y1, f=1): w = across(s, slope, 1, f); b = MID - w * .06; twin(s, b - abs(y1 - y0) * slope, y0, b, y1, f); return b - abs(y1 - y0) * slope, b, w
+
+    def spring(x, u, y, top, k=.62, lean=TILT): h = top - u; c = x + h * lean; return [(x, u), (x + h * lean * k, u + h * k), (y - (y - c) * k, top), (y, top)]
+    def quarter(a, b, k=.585): return [a, (a[0], a[1] + (b[1] - a[1]) * k), (b[0] - (b[0] - a[0]) * k, b[1]), b]
+    def ring(*curves):
+        curves = list(curves); done = []
+        for c, d in zip(curves, curves[1:] + curves[:1]):
+            done.append(c)
+            if c[-1] != d[0]: done.append([c[-1], d[0]])
+        return done
+    back = lambda c: c[::-1]
+
+    WIDE, FULL = turn(4), .3
+    def nook(s, x, y, m, top): a, b = (m - x) * FULL * .97, (top - y) * FULL; return top - b + (((s.V + s.B) / 2) ** 2 - a * a) ** .5
+
+    def arch(s, x, R, top, iy, low=0, start=None, end=None):
+        V, B = s.V, s.B; m = (x + R - V) / 2; ry = top - iy; u = nook(s, x, iy, m, top - B); a, h = start or (x, u); left = a if start else a - 12
+        tail = [back([(2 * m - p, q) for p, q in spring(2 * m - end[0], end[1], m, top, lean=turn(2.5))]), [end, (end[0], low)]] if end else [back(quarter((R, top - ry), (m, top))), [(R, top - ry), (R, low)]]
+        s.put(ring([(left, low if start else low + 200), (left, h if start else iy - 30)], *([] if start else [[(left, iy - 30), (x, iy)]]), spring(a, h, m, top, lean=turn(2.5) if start else WIDE), *tail, [(R - V, low), (R - V, iy)], quarter((R - V, iy), (m, top - B)), back(quarter((x, iy), (m, top - B))), [(x, iy), (x, low if start else low + 200)]))
+
+    def bowl(s, x, R, lo, hi):
+        V, B = s.V, s.B; m = (x - V + R) / 2; ry = min(250, (hi - lo) / 2); u = nook(s, x, hi - ry, m, hi - B); low = lambda c: [(p, lo + hi - q) for p, q in c]; over = spring(x, u, m, hi, lean=WIDE)
+        s.put(ring([(x - 12, lo + hi - u), (x - 12, u)], over, back(quarter((R, hi - ry), (m, hi))), low(quarter((R, hi - ry), (m, hi))), back(low(over))))
+        up = lambda q: quarter((q, hi - ry), (m, hi - B)); s.put(ring(up(x), back(up(R - V)), low(up(R - V)), back(low(up(x)))), True)
+
+    def mirror(s): s.P[:] = [[tuple((600 - x, y) for x, y in k)[::-1] for k in p][::-1] for p in s.P]
+
+    def zigzag(s, edge, tall, f):
+        w = s.V
+        for _ in range(8): foot = MID - (MID - edge) * .46; a = edge + w / 2; w = across(s, foot - a, tall, f)
+        twin(s, a, tall, foot - w * .26, 0, f); twin(s, MID, tall * .86, foot + w * .26, 0, f)
+
+    def limb(s, a, y, b, end, f=1):
+        h, w = upright(s, b - a, end - y, f), across(s, b - a, end - y, f)
+        s.poly([(a, y - h / 2), (b + w / 2, end), (b - w / 2, end), (a, y + h / 2)])
+
+    def fork(s, left, tall, slope, top, foot, f=1):
+        edge = left + s.V; w = across(s, slope, 1, f); b = top - w / 2; low = tall - (b - edge) / slope; d = (foot - w / 2 - edge - low * slope) / 2
+        limb(s, edge - 8, low - 8 / slope, b, tall, f); s.slant(edge + d, low + d / slope, foot - w / 2, 0, f)
+
+    @on('A')
+    def A_(s, z, c): a, b, w = peak(s, z(26, 16), 0, CAP); y = z(240, 232); x = a + (b - a) * y / CAP; bar(s, x, 600 - x, y)
+
+    @on('V')
+    def V_(s, z, c): peak(s, z(22, 14), CAP, 0)
+    @on('v')
+    def v_(s, z, c): leant(s, z(TILT, tan(radians(19.4))), LOW, 0)
+    @on('^')
+    def hat(s, z, c): leant(s, TILT, 380, CAP, z(.88, .8))
+    @on('W')
+    def W_(s, z, c): zigzag(s, z(20, 10), CAP, z(.9, .8))
+    @on('w')
+    def w_(s, z, c): zigzag(s, z(14, 6), LOW, z(.92, .8))
+
+    @on('M')
+    def M_(s, z, c):
+        f, e = z(.98, .88), z(56, 42); w = across(s, TILT, 1, f); a, b = e + w / 2, MID
+        for x in (e + s.V * f / 2, 600 - e - s.V * f / 2): post(s, x, 0, CAP, f)
+        twin(s, a, CAP, b, CAP - (b - a) / TILT, f)
+
+    @on('N')
+    def N_(s, z, c):
+        e = z(64, 52); w = s.V
+        for _ in range(8): w = across(s, 600 - 2 * e - w, CAP)
+        for x in (e + s.V / 2, 600 - e - s.V / 2): post(s, x, 0, CAP)
+        s.slant(e + w / 2, CAP, 600 - e - w / 2, 0)
+
+    @on('H')
+    def H_(s, z, c):
+        e = z(64, 52); bar(s, e, 600 - e, WAIST)
+        for x in (e + s.V / 2, 600 - e - s.V / 2): post(s, x, 0, CAP)
+
+    @on('K')
+    def K_(s, z, c): e = z(66, 52); post(s, e + s.V / 2, 0, CAP); fork(s, e, CAP, turn(3.5), z(552, 564), z(562, 578))
+
+    @on('k')
+    def k_(s, z, c): e = z(84, 66); post(s, e + s.V / 2, 0, CAP); fork(s, e, LOW, turn(4), z(546, 560), z(560, 574), z(1, .92))
+
+    @on('Xx')
+    def X_(s, z, c):
+        tall, e, g = (CAP, z(42, 28), z(56, 38)) if c == 'X' else (LOW, z(70, 44), z(82, 56)); w = s.V
+        for _ in range(8): w = across(s, 600 - e - g - w, tall)
+        twin(s, e + w / 2, 0, 600 - g - w / 2, tall)
+
+    @on('Y')
+    def Y_(s, z, c):
+        y = z(292, 286); e = MID - s.V / 2 - turn(2.5) * (CAP - y); w = across(s, turn(2.5), 1); k = 1 / turn(2.5)
+        for f in (lambda x: x, lambda x: 600 - x): s.poly([(f(a), b) for a, b in ((e, CAP), (e + w, CAP), (MID, CAP - (MID - e - w) * k), (MID, y - 1), (MID - s.V / 2, y - 1), (MID - s.V / 2, y))])
+        post(s, MID, 0, y)
+
+    @on('y')
+    def y_(s, z, c):
+        slope = z(TILT, tan(radians(19.4))); w = across(s, slope, 1); a, foot = MID - LOW * slope, DEEP + OVER + s.B / 2; g = z(-112.2, -109.4)
+        s.slant(a, LOW, MID, 0); s.run([(600 - a, LOW, g), (MID - 36 * slope, -36, g), (z(200, 196), foot, 180), (z(122, 102), foot, 180)], cut=(('y', LOW), 0))
+
+    @on('Zz')
+    def Z_(s, z, c):
+        tall, e = (CAP, z(58, 48)) if c == 'Z' else (LOW, z(84, 70)); w = s.V
+        for _ in range(8): w = across(s, 600 - 2 * e - w, tall - 2 * s.B)
+        bar(s, e, 600 - e, tall - s.B / 2); bar(s, e, 600 - e, s.B / 2); s.slant(e + w / 2, s.B - 1, 600 - e - w / 2, tall - s.B + 1)
+
+    @on('EFL')
+    def E_(s, z, c):
+        e, r = z(96, 86) + (8 if c == 'F' else 0), z(532, 540); post(s, e + s.V / 2, 0, CAP)
+        if c != 'L': bar(s, e, r, CAP - s.B / 2); bar(s, e, r - 22, WAIST)
+        if c != 'F': bar(s, e, r, s.B / 2)
+
+    @on('T')
+    def T_(s, z, c): bar(s, 52, 548, CAP - s.B / 2); post(s, MID, 0, CAP)
+    @on('I')
+    def I_(s, z, c): bar(s, 96, 504, CAP - s.B / 2); bar(s, 96, 504, s.B / 2); post(s, MID, 0, CAP)
+
+    @on('1')
+    def one(s, z, c):
+        x, y = z(322, 318), z(510, 484); left = x - s.V / 2; rise = CAP - y - s.B
+        post(s, x, 0, CAP); bar(s, 66, 534, s.B / 2); s.box(z(94, 78), y, x, y + s.B)
+        a, k = (left - rise * TILT - 60, y + s.B), .62
+        s.put([[a, (a[0] + 60 * k, a[1]), (left - rise * TILT * k, CAP - rise * k), (left, CAP)], [(left, CAP), (x, CAP)], [(x, CAP), (x, y)], [(x, y), (a[0], y)], [(a[0], y), a]])
+
+    @on('4')
+    def four(s, z, c):
+        x, y = z(430, 424), z(170, 176); w = across(s, turn(3), 1, .96); top, low = x + s.V / 2 - w / 2, y + s.B / 2 - 1; foot = top - (CAP - low) * turn(3)
+        post(s, x, 0, CAP); bar(s, foot - w / 2, z(564, 574), y); s.slant(foot, low, top, CAP, .96)
+
+    @on('r')
+    def r_(s, z, c):
+        left, foot, arm = z(90, 74), z(480, 498), z(550, 564); x0 = z(227, 200); x1 = x0 + s.V; t, u = s.B, LOW - s.B; tip = LOW - z(90, 114); y = u - z(196, 180); far, wide = z(160, 158), z(172, 166)
+        s.put([[(left, 0), (left, t)], [(left, t), (x0, t)], [(x0, t), (x0, u)], [(x0, u), (left, u)], [(left, u), (left, LOW)], [(left, LOW), (x1, LOW)], [(x1, LOW), (x1, tip)], spring(x1, tip, x1 + far, LOW, .585, turn(2.4)),
+            [(x1 + far, LOW), (arm, LOW)], [(arm, LOW), (arm, u)], [(arm, u), (x1 + wide, u)], back(quarter((x1, y), (x1 + wide, u))), [(x1, y), (x1, t)], [(x1, t), (foot, t)], [(foot, t), (foot, 0)], [(foot, 0), (left, 0)]])
+
+    @on('f')
+    def f_(s, z, c): x = z(264, 274); s.run([(x, 0, 90), (x, z(548, 538) + LIFT, 90), (z(384, 398), CAP + LIFT - s.B / 2, 0), (z(536, 544), CAP + LIFT - s.B / 2, 0)]); bar(s, z(64, 56), z(528, 538), LOW - s.B / 2)
+    @on('t')
+    def t_(s, z, c): x = z(256, 254); s.run([(x, 668 + 1.5 * LIFT, -90), (x, z(160, 182), -90), (z(376, 394), s.B / 2, 0), (z(528, 538), s.B / 2, 0)]); bar(s, z(56, 48), z(528, 538), LOW - s.B / 2)
+    @on('l')
+    def l_(s, z, c): x = z(306, 308); bar(s, z(66, 56), z(534, 546), s.B / 2); s.run([(z(88, 76), CAP - s.B / 2, 0), (z(186, 182), CAP - s.B / 2, 0), (x, z(552, 530), -90), (x, 4, -90)])
+
+    @on('/\\')
+    def slash(s, z, c): d = (HEAD - FOOT) * TILT / 2 * (1 if c == '/' else -1); s.slant(MID - d, FOOT, MID + d, HEAD, z(.94, .88))
+    @on('|')
+    def pipe(s, z, c): post(s, MID, FOOT - 8, HEAD + 8, .9)
+    @on('[]')
+    def square(s, z, c):
+        a, b = z(154, 132), z(448, 470); f = .94
+        if c == '[': x = a + s.V / 2
+        else: a, b = 600 - b, 600 - a; x = b - s.V / 2
+        post(s, x, FOOT, HEAD); bar(s, a, b, HEAD - s.B * f / 2, f); bar(s, a, b, FOOT + s.B * f / 2, f)
+    @on('()')
+    def bow(s, z, c):
+        v, b = ends(s); flow(s, [(z(438, 432), HEAD, -135.6), (z(186, 170) + v, None, -90), (z(438, 432), FOOT, -44.4)], (1, 1))
+        if c == ')': mirror(s)
+
+    @on('<>')
+    def wedge(s, z, c):
+        a, b, rise = 80, 520, 236; h = upright(s, b - a, rise, z(.9, .82)); k = h / 2 + 3; slope = (rise - k) / (b - a); x = (lambda v: v) if c == '<' else (lambda v: 600 - v); y = AXIS
+        s.poly([(x(b), y - rise), (x(a), y - k), (x(a), y + k), (x(b), y + rise), (x(b), y + rise - h), (x(b - (rise - h) / slope), y), (x(b), y - rise + h)])
+    @on('=')
+    def same(s, z, c): bar(s, 86, 514, AXIS + z(102, 108)); bar(s, 86, 514, AXIS - z(102, 108))
+    @on('-')
+    def dash(s, z, c): bar(s, 114, 486, AXIS)
+    @on('+')
+    def plus(s, z, c): bar(s, 68, 532, AXIS); s.box(MID - s.B / 2, AXIS - 232, MID + s.B / 2, AXIS + 232)
+    @on('_')
+    def rule(s, z, c): bar(s, 60, 540, -s.B / 2 - 10)
+    @on('*')
+    def star(s, z, c):
+        for k in range(5): d, e = cos(radians(90 + 72 * k)), sin(radians(90 + 72 * k)); s.run([(MID - d * 8, 296 - e * 8, 90 + 72 * k), (MID + d * 236, 296 + e * 236, 90 + 72 * k)], f=z(.95, .8))
+
+    @on('#')
+    def grid(s, z, c):
+        d = CAP * turn(1) / 2
+        for x in (202, 398): s.slant(x - d, 0, x + d, CAP, z(.84, .72))
+        for y, a in ((CAP / 3, -16), (CAP * 2 / 3, 16)): bar(s, 60 + a, 540 + a, y, z(.9, .8))
+    @on('nhu')
+    def n_(s, z, c):
+        L = z(98, 74) if c == 'h' else z(84, 64); R = z(520, 540) if c == 'h' else 600 - L; s.box(L, 0, L + s.V, CAP if c == 'h' else LOW)
+        arch(s, L + s.V, R, LOW + OVER, z(286, 290))
+        if c == 'u': s.P[:] = [[tuple((600 - x, LOW - y) for x, y in k) for k in p] for p in s.P]
+
+    @on('m')
+    def m_(s, z, c):
+        keep = s.V, s.B; s.V, s.B = s.V * z(.9, .74), s.B * z(.96, .84); L = z(38, 24); step = (600 - 2 * L - s.V) / 2; s.box(L, 0, L + s.V, LOW)
+        mid = (300, LOW + OVER - s.B * z(1.02, 1.02)); arch(s, L + s.V, L + step + s.V, LOW + OVER, z(376, 360), end=mid); arch(s, L + step + s.V, 600 - L, LOW + OVER, z(376, 360), start=mid)
+        s.V, s.B = keep
+
+    def ends(s): return s.V / 2, s.B / 2
+    def hip(a, b, full=.275): return a[0] + (b[0] - a[0]) * full, a[1] + (b[1] - a[1]) * (1 - full), None
+
+    @on('a')
+    def a_(s, z, c):
+        v, b = ends(s); n = z(478, 502) - v
+        flow(s, [(z(108, 116), 396, UP), (None, 542 - b, 0), (n, z(372, 378), -90)], (1, 0)); s.box(n - v, 120, n + v, z(374, 380))
+        flow(s, [(n, z(376, 382), -90), (z(330, 336), z(289, 286), None), (z(54, 44) + v, None, -90), (None, b - 12, 0), (n, z(222, 228), 90)]); flow(s, [(n, 150, -90), (n + z(15, 17), 0, -UP)], (0, 1))
+
+    @on('s')
+    def s_(s, z, c): v, b = ends(s); flow(s, [(z(452, 452), 396, FALL), (None, 542 - b, 180), (z(114, 82) + v, None, -90), (300, 267, -11.1), (z(500, 524) - v, None, -90), (None, b - 12, 180), (z(138, 140), z(134, 136), FALL)], (1, 1))
+    @on('S$')
+    def S_(s, z, c):
+        v, b = ends(s); flow(s, [(z(494, 488), 540, FALL), (None, 724 - b, 180), (z(76, 58) + v, None, -90), (300, 363, -11.1), (z(540, 552) - v, None, -90), (None, b - 14, 180), (z(94, 106), 170, FALL)], (1, 1))
+        if c == '$': s.P[:] = [[tuple((x, 355 + (y - 355) * .94) for x, y in k) for k in p] for p in s.P]; s.box(300 - b * .92, -86, 300 + b * .92, 796)
+
+    @on('c')
+    def c_(s, z, c):
+        v, b = ends(s); l, m, t, f = z(66, 60) + v, 304, 542 - b, b - 12
+        flow(s, [(z(490, 486), 394, FALL), (None, t, 180), hip((l, 265), (m, t), .285), (l, None, -90), hip((l, 265), (m, f), .285), (None, f, 0), (z(490, 486), 136, UP)], (1, 1))
+    @on('e')
+    def e_(s, z, c):
+        v, b = ends(s); l, r, y, m, t, f = z(64, 58) + v, z(536, 544) - v, z(281, 278), 300, 542 - b, b - 12
+        flow(s, [(r - 1, y - b, 87), hip((r, 270), (m, t), .285), (None, t, 180), hip((l, 265), (m, t), .285), (l, None, -90), hip((l, 265), (m, f), .285), (None, f, 0), (z(484, 484), z(134, 128), UP)], (1, 1)); s.box(l, y - b, r, y + b)
+    @on('C')
+    def C_(s, z, c):
+        v, b = ends(s); l, m, t, f = z(48, 42) + v, 302, 724 - b, b - 14
+        flow(s, [(z(502, 494), 540, FALL), (None, t, 180), hip((l, 355), (m, t)), (l, None, -90), hip((l, 355), (m, f)), (None, f, 0), (z(502, 494), 170, UP)], (1, 1))
+    @on('G')
+    def G_(s, z, c):
+        v, b = ends(s); l, r, m, t, f = z(48, 42) + v, z(546, 556) - v, 302, 724 - b, b - 14; y = z(300, 296)
+        flow(s, [(z(500, 494), 540, FALL), (None, t, 180), hip((l, 355), (m, t)), (l, None, -90), hip((l, 355), (m, f)), (z(286, 286), f, 0), (r - z(5, 30), y + 40, 90)], (1, 0)); post(s, r, 0, y + s.B); s.box(300, y, r, y + s.B)
+
+    @on('J')
+    def J_(s, z, c): v, b = ends(s); r = z(508, 520) - v; s.box(z(150, 136), CAP - s.B, r, CAP); flow(s, [(r, CAP, -90), (r, 226, -90), (None, b - 14, 180), (z(92, 104), 170, FALL)], (0, 1))
+
+    @on('2')
+    def two(s, z, c): v, b = ends(s); l = z(66, 54); flow(s, [(z(104, 110), 540, UP), (None, 726 - b, 0), (z(520, 532) - v, None, -90), (z(404, 402), z(380, 384), None), (z(194, 200), z(190, 204), None), (l + v, 2 * b - 1, -90)], (1, 0)); s.box(l, 0, z(540, 550), 2 * b)
+    @on('3')
+    def three(s, z, c):
+        v, b = ends(s); y = 378; flow(s, [(z(96, 106), 540, UP), (None, 726 - b, 0), (z(526, 536) - v, None, -90), (z(330, 334), y, 180)], (1, 0)); flow(s, [(z(330, 334), y, 0), (z(550, 552) - v, None, -90), (None, b - 16, 180), (z(90, 100), 170, FALL)], (0, 1)); s.box(z(216, 206), y - b, 336, y + b)
+    @on('5')
+    def five(s, z, c):
+        v, b = ends(s); slope = turn(.5); foot, x = z(306, 298), z(100, 86) + v; top = z(456, 466) - b; a = radians(z(60, 56)); lean = lambda y: x + (y - foot) * slope
+        e = across(s, slope, 1) / 2; heel = foot + 2 * e * turn(1); s.poly([(lean(CAP) - e, CAP), (lean(CAP) + e, CAP), (lean(foot) + e, foot), (lean(heel) - e, heel)]); s.box(lean(CAP), CAP - s.B, z(512, 524), CAP); w = hypot(s.V * sin(a), s.B * cos(a)) / 2
+        flow(s, [(z(94, 104), 174, -UP), (None, b - 16, 0), (z(542, 548) - v, None, 90), (None, top, 180), (lean(foot) + e - w * sin(a), foot + w * cos(a), degrees(a) + 180)], (1, 0))
+
+    def loop(s, l, r, lo, hi, f=1):
+        m = (l + r) / 2
+        for a, w in ((l, 1), (r, -1)): flow(s, [(m + w, lo, 90 + 90 * w), (a, None, 90), (m + w, hi, 90 - 90 * w)], f=f)
+
+    @on('R')
+    def R_(s, z, c):
+        v, b = ends(s); l, r, y = z(80, 66), z(540, 546), z(326, 318); s.box(l, 0, l + s.V, CAP); lean = turn(.5); x = z(552, 562) - across(s, lean, 1) / 2; m = z(340, 330)
+        for a, d in ((CAP - b, 1), (y, -1)): s.box(l, a - b, m + 1, a + b)
+        flow(s, [(m, CAP - b, 0), (r - v, None, -90), (m, y, 180)]); flow(s, [(m - 14, y, 0), (x - 176 * lean, 176, -84.45), (x, 0, -84.45)], (0, 1))
+
+    @on('69')
+    def nine(s, z, c):
+        v, b = ends(s); l, r, hi, lo = z(54, 50) + v, z(546, 550) - v, 726 - b, z(254, 240) + b; e = r - z(24, 15); m = (l + e) / 2
+        mid = (hi + lo) / 2; near = lambda a, y: hip((a, mid), (m, y), .283)
+        flow(s, [(m + 1, lo, 180), near(l, lo), (l, None, 90), near(l, hi), (m + 1, hi, 0)]); ring = flow(s, [(m - 1, lo, 0), near(e, lo), (e, None, 90), near(e, hi), (m - 1, hi, 180)])[3]
+        flow(s, [(*ring['a'], degrees(ring['first']) - 180), (r, None, -90), (None, b - 16, 180), (z(98, 104), z(170, 164), FALL)], (0, 1))
+        if c == '6': s.P[:] = [[tuple((600 - x, CAP - q) for x, q in k) for k in p] for p in s.P]
+    @on('&')
+    def also(s, z, c):
+        v, b = ends(s); a = 46.8; far = z(286, 262); foot = z(538, 526)
+        flow(s, [(foot, 0, 180 - a), (foot - far, far * tan(radians(a)), 180 - a), (z(62, 56) + v, None, 90), (None, 724 - b, 0), (z(398, 416) - v, None, -90), (z(20, 14) + v, None, -90), (None, b - 14, 0), (z(500, 494), z(366, 366), 72)], (1, 1))
+    @on('?')
+    def query(s, z, c):
+        v, b = ends(s); flow(s, [(z(102, 110), 540, UP), (None, 724 - b, 0), (z(536, 544) - v, None, -90), (z(398, 390), z(392, 402), None), (300, z(238, 270), -90)], (1, 0)); d = v + 36; s.gem(300, d, d)
+
+    @on('bdpq')
+    def b_(s, z, c):
+        L = z(84, 66); s.box(L, 0 if c in 'bd' else DEEP + 14, L + s.V, CAP if c in 'bd' else LOW); bowl(s, L + s.V, 558, -OVER, LOW + OVER)
+        if c in 'dq': mirror(s)
+
+    @on('g')
+    def g_(s, z, c):
+        f = z(1, .84); v, b = s.V * f / 2, s.B * f / 2; l, r, hi, lo = z(96, 86) + v, z(482, 488) - v, 542 - b, z(176, 182) + b; loop(s, l, r, lo, hi, f); s.box((l + r) / 2 + z(64, 60), LOW - 2 * b, z(540, 548), LOW)
+        flow(s, [(z(198, 196), lo + 24, z(-139, -139)), (z(104, 92) + v, None, -90), (z(250, 250), z(60, 62), 0), (z(346, 346), z(60, 62), 0), (z(542, 552) - v, None, -90), (None, b - 214, 180), (z(60, 48) + v, None, 90), (z(250, 250), z(60, 62), 0)], f=f)
+
+    @on('@')
+    def at(s, z, c):
+        f = z(.92, .75); v, b = s.V * f / 2, s.B * f / 2; r, l, hi, lo = z(570, 578) - v, z(222, 208) + v, z(504, 512) - b, z(128, 122) + b; e, t, d = z(30, 18) + v, 672 - b, b - 48
+        flow(s, [(r, z(138, 132), 90), (r, 384, 90), (None, t, 180), hip((e, 312), (330, t), .29), (e, None, -90), hip((e, 312), (330, d), .29), (None, d, 0), (z(518, 520), z(48, 42), 44.4)], f=f)
+        loop(s, l, r - z(14, 10), lo, hi, f)
+
+    return G

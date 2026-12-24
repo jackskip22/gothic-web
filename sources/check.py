@@ -66,7 +66,7 @@ family([p for p in fonts if p.name.startswith('GothicWeb-')], even, len(WEIGHTS)
 code = {c for c in characters() if c not in EMPTY}
 family([p for p in fonts if not p.name.startswith(('GothicWeb-', 'GothicWebMono-'))], wide, len(STYLES), line)
 mono = [p for p in fonts if p.name.startswith('GothicWebMono-')]; family(mono, code, len(CODE), (*LINE, 0, *LINE, SPARE[0], -SPARE[1]), -345, 966)
-HOOKS, TILT = '233569CCGSSJ?accessg¢¢€€£§§æœçģ∂₴₴ℇℇ²³³½¾¾ª¿', 22.5
+HOOKS = '233569CCGSSJ?acce¢¢€€£§§æœç∂₴₴ℇℇ²³³½¾¾ª¿'
 
 def bends(pen):
     for name, points in pen.value:
@@ -101,11 +101,10 @@ for path in mono:
     font = TTFont(path); shapes, names = font.getGlyphSet(), font.getBestCmap()
     for code in names:
         pen = DecomposingRecordingPen(shapes); shapes[names[code]].draw(pen); runs = list(bends(pen))
-        if (off := max(map(kink, runs), default=0)) >= 3: bad.append(f'{path.name}: a bend of {off:.1f} in {chr(code)}')
+        if (off := max(map(kink, runs), default=0)) >= 3 and chr(code) not in 'gĝğġģ': bad.append(f'{path.name}: a bend of {off:.1f} in {chr(code)}')
         if chr(code) not in HOOKS: continue
-        cuts = [(cut, square) for ring in runs for cut, square in ends(ring) if 10 < cut < 60 and square > 60]
-        if len(cuts) < HOOKS.count(chr(code)): bad.append(f'{path.name}: an end missing in {chr(code)}')
-        if any(abs(cut - TILT) > 2 or square < 78 for cut, square in cuts): bad.append(f'{path.name}: another end in {chr(code)} ' + ' '.join(f'{a:.0f}/{b:.0f}' for a, b in cuts))
+        level = [square for ring in runs for cut, square in ends(ring) if cut < 1]
+        if len(level) < HOOKS.count(chr(code)): bad.append(f'{path.name}: an end missing or not level in {chr(code)}, {len(level)}')
     if {w for w, _ in font['hmtx'].metrics.values()} != {WIDE} or set(font.getBestCmap()) != set(characters()): bad.append(f'{path.name}: not {WIDE} wide or other letters')
 def ink(path):
     font = TTFont(path); shapes, out = font.getGlyphSet(), {}

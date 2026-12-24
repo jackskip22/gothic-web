@@ -1,5 +1,4 @@
-FAMILY, VERSION = 'Gothic Web Mono', '1.002'
-GEIST = '. Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)'
+FAMILY, VERSION = 'Gothic Web Mono', '1.100'
 EM, WIDE = 1000, 600
 WEIGHTS = {400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold'}
 LINE = 1005, -295
