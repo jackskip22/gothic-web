@@ -1,3 +1,7 @@
+<img src="https://raw.githubusercontent.com/jackskip22/gothic-web/main/pictures/national.jpg" alt="An old Japanese sign for National light bulbs" width="560">
+
+Where it began: a real sign from Japan.
+
 # Gothic Web
 
 ![Gothic Web, a wall of glowing signs](https://raw.githubusercontent.com/jackskip22/gothic-web/main/pictures/night.jpg)
@@ -22,4 +26,4 @@ Or take the files in `fonts`.
 
 ![Red and black posters in Gothic Web](https://raw.githubusercontent.com/jackskip22/gothic-web/main/pictures/red.png)
 
-Mono is based on [Geist Mono](https://github.com/vercel/geist-font). Many kanji follow [GlyphWiki](https://glyphwiki.org). [SIL Open Font License](OFL.txt).
+Mono is based on [Geist Mono](https://github.com/vercel/geist-font). Many kanji follow [GlyphWiki](https://glyphwiki.org). [SIL Open Font License](OFL.txt). The old sign is not part of it.
