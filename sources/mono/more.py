@@ -2,6 +2,7 @@ from math import asin, atan, cos, hypot, pi, radians, sin, tan
 from unicodedata import name, normalize
 from .flow import flow
 from .rules import EMPTY, characters
+from .strokes import STEM, TALL, TILT
 
 RISE, HIGH, HOOK = 180, 562, 393
 SPOTS = {'i': 335, 'j': 398, 'J': 468, 'r': 330, 'R': 296, 'h': 142, 'l': 310, 'L': 178, 'D': 284, 'E': 312, 'T': 300, 'd': 300}
@@ -9,7 +10,7 @@ HOOKS = {'A': 528, 'a': 520, 'E': 474, 'e': 404, 'I': 420, 'i': 486, 'U': 350, '
 ENDS = {'LEFT': 0, 'RIGHT': 1, 'UP': 2, 'DOWN': 3}
 
 def more(t, w, draw, track):
-    s, m, q, C, X, D, O, A = t.s, 300, t.q, 710, 530, -164, 12, 722
+    s, m, q, C, X, D, O, A = t.s, 300, t.q, 710, 530, -164, 6, 718
     V, B, v, dl, run, poly, path, box, st, ba, line, e = t.V, t.B, t.v, t.dl, t.run, t.poly, t.p, s.box, t.st, t.ba, t.line, t.e
     old = dict(e); out = {}; mix = lambda a, b: a + (b - a) * q
 
@@ -29,7 +30,7 @@ def more(t, w, draw, track):
     def upright(a, b, f=1): box(m - B * f / 2, a, m + B * f / 2, b)
     def flat(x0, y0, x1, y1, f=1): line(x0, y0, x1, y1, (('y', y0), ('y', y1)), f)
 
-    top, low = 726 + 8 * q, 592
+    top, low, full = 726 + 8 * q, 592, V
     def acute(x, dy=0, f=.9): flat(x - 34, low + dy, x + 46, top + dy, f)
     def grave(x, dy=0): flat(x - 46, top + dy, x + 34, low + dy, .9)
     def roof(x, dy=0, down=False):
@@ -44,10 +45,10 @@ def more(t, w, draw, track):
     def halo(x, dy=0): around(x - mix(94, 106), x + mix(94, 106), 578 + dy, mix(760, 778) + dy, mix(.66, .54))
     def pair(x, dy=0):
         for a in (-1, 1): flat(x + a * mix(72, 84) - 20, low + dy, x + a * mix(72, 84) + 46, top + dy, mix(.84, .88))
-    def tail(x, neck=.74): w, f = V * neck / 2, mix(.74, .66); box(x - w, -104, x + w, 8); flow(s, [(x - w, -90, 0), (x + mix(74, 82), None, -90), (None, -206, 180), (x - mix(96, 106), mix(-158, -154), 101.1)], (0, 1), f=f)
+    def tail(x, neck=.74): w, f = V * neck / 2, mix(.74, .66); box(x - w, -104, x + w, 8); flow(s, [(x - w, -90, 0), (x + mix(74, 82), None, -90), (None, -206, 180), (x - mix(96, 106), mix(-158, -154), 101)], (0, 1), f=f)
     def hook(x): run([(x, 12, -130), (x - 66, -116, -90), (x - 4, -210 + B * .4, 0), (x + 66, -210 + B * .4, 0)], f=.8)
-    def under(x): bent(old[','], lambda a, b: (x + (a - 300) * .72, -76 + (b - 2 * dl) * .62))
-    def over(x): over_end(old[','], lambda a, b: (x - (a - 300) * .72, 604 - (b - 2 * dl) * .62 - 2 * dl * .0))
+    def under(x): bent(old[','], lambda a, b: (x + (a - 300) * .72, -76 + (b - full) * .62))
+    def over(x): over_end(old[','], lambda a, b: (x - (a - 300) * .72, 604 - (b - full) * .62))
     def side(x, lo): flat(x - 14, lo, x + 24, A, .76)
     MARKS = {'\u0300': grave, '\u0301': acute, '\u0302': roof, '\u0303': wave, '\u0304': level, '\u0306': cup, '\u0307': dot, '\u0308': twins, '\u030a': halo, '\u030b': pair, '\u030c': lambda x, dy=0: roof(x, dy, True)}
     def marked(base, mark):
@@ -56,13 +57,13 @@ def more(t, w, draw, track):
             moved(body, *{'d': (-34,), 'l': (-24,), 'L': (0,), 't': (-20,)}[base]); side({'d': 556, 'l': 466, 'L': 420, 't': 440}[base], 566 if base != 't' else 620)
         elif mark == '\u0327': body(); tail(300, 1 if base == 'T' else .74) if base in 'CcSsTt' else over(296) if base == 'g' else under(300 if base not in 'l' else 308)
         elif mark == '\u0328': body(); hook(HOOKS[base])
-        else: body(); MARKS[mark](x, RISE if high else 0)
+        else: body(); MARKS[mark](x, RISE + (TALL - C) * (base in 'hl') if high else 0)
 
     def edges(L, R, lo, hi, f=1): return L + s.V * f / 2, R - s.V * f / 2, lo + s.B * f / 2, hi - s.B * f / 2
     def around(L, R, lo, hi, f=1, **how): l, r, b, u = edges(L, R, lo, hi, f); track(s, [(l, b), (l, u), (r, u), (r, b)], True, f=f, **how)
     def lane(points, f=1, hook=(None, None), **how): track(s, points, hook=hook, f=f, **how)
 
-    def opening(x, h, tx, ty, way=90, steep=67.8):
+    def opening(x, h, tx, ty, way=90, steep=68):
         rx, far = abs(x - tx), abs(ty - h); rise = lambda ry: ry * (1 - sin(atan(ry / rx / tan(radians(steep))))); lo, hi = far, 3 * far
         for _ in range(40): ry = (lo + hi) / 2; lo, hi = (ry, hi) if rise(ry) < far else (lo, ry)
         return (x, ty + (ry if h > ty else -ry), way), ('r', h)
@@ -71,25 +72,22 @@ def more(t, w, draw, track):
     out['ı'] = lambda: (old['i'](), s.P.pop())
 
     def eye(L, R, f):
-        l, r, b, u = edges(L, R, -O, X + O, f); h = s.B * f / 2; flow(s, [(r, 268 - h, 90), (r, 294, 90), (None, u, 180), (l, 300, -90), (l, 230, -90), (None, b, 0), (r - 2, 130, 78.9)], (0, 1), f); box(l, 268 - h, r + s.V * f / 2, 268 + h)
+        l, r, b, u = edges(L, R, -O, X + O, f); h = s.B * f / 2; flow(s, [(r, 268 - h, 90), (r, 294, 90), (None, u, 180), (l, 300, -90), (l, 230, -90), (None, b, 0), (r - 2, 130, 79)], (0, 1), f); box(l, 268 - h, r + s.V * f / 2, 268 + h)
     def ash():
-        f = mix(.84, .78); g = V * f / 2; l, r, b, u = edges(12, m + g, -O, X + O, f); flow(s, [(l + 16, 400, 78.9), (None, u, 0), (m, 360, -90), (m, 130, -90)], (1, 0), f)
+        f = mix(.84, .78); g = V * f / 2; l, r, b, u = edges(12, m + g, -O, X + O, f); flow(s, [(l + mix(10, 8), mix(384, 368), 79), (None, u, 0), (m, 360, -90), (m, 130, -90)], (1, 0), f)
         flow(s, [(m, 302, 180), (150, 300, 180), (l, None, -90), (None, b, 0), (m, 160, 90)], f=f); eye(m - g, 590, f)
     def ethel(): f = mix(.84, .78); around(10, m + V * f / 2, -O, X + O, f); eye(m - V * f / 2, 590, f)
     def Ash(): f = mix(.94, .93); x = 330; z = t.wide(14, 0, 290, C, f); poly([(8, 0), (8 + z, 0), (x, C), (x - z, C)]); post(x, 0, C, f); bar(212, 130, x, f); [bar(y, a, b, f) for y, a, b in ((C - B * f / 2, x - z, 586), (t.M, x, 552), (B * f / 2, x, 586))]
     def Ethel(): f = mix(.94, .82); h = .94; x = 336; l, r, b, u = edges(16, x, 0, C, f); lane([(x, u), (l, u), (l, b), (x, b)], f); post(x + V * (h - f) / 2, 0, C, h); [bar(y, x, b, h) for y, b in ((C - B * h / 2, 588), (t.M, 556), (B * h / 2, 588))]
     def sharp():
-        l, r, b, u = edges(74, 552, -O, C + O); lane([(l, 0), (l, u), (r - 56, u), (r - 56, 392), (270, 392)]); lane([(270, 392), (r, 392), (r, b), (252, b)])
+        l, r, b, u = edges(74, 552, 0, C + O); lane([(l, 0), (l, u), (r - 56, u), (r - 56, 392), (270, 392)]); lane([(270, 392), (r, 392), (r, b), (252, b)])
     def eth(): around(48, 552, -O, 500); run([(552 - v, 250, 90), (404, 566, 128), (206, C - B / 2 + 6, 158)]); line(196, 556, 470, 676, f=.7)
     def eng(ch, x): x -= V / 2; y = D + B / 2; old[ch](); run([(x, 40, -90), (x, y + 120, -90), (x - 120, y, 180), (x - 210, y, 180)])
     def cent(): moved(old['c'], 0, 90); upright(-4, 130); upright(580, 714)
-    def pound(): l, r, b, u = edges(146, 552, 0, C + 14); flow(s, [(r - 6, 540, 101.1), (None, u, 180), (l, 500, -90), (l, 40, -90)], (1, 0)); ba(B / 2, 56, 550); ba(330, 56, 440)
+    def pound(): l, r, b, u = edges(146, 552, 0, C + 16); flow(s, [(r - 6, 550, 101), (None, u, 180), (l, 500, -90), (l, 40, -90)], (1, 0)); ba(B / 2, 56, 550); ba(330, 56, 440)
     def coin():
         r = mix(150, 158); around(m - r, m + r, 378 - r, 378 + r, .86)
         for a in (45, 135, 225, 315): c, d = cos(radians(a)), sin(radians(a)); line(m + c * (r - 30), 378 + d * (r - 30), m + c * 316, 378 + d * 316, f=.86)
-    def section():
-        f = mix(1, .84); w, h = V * f / 2, B * f / 2; one = lambda: flow(s, [(mix(462, 458), 556, 101.1), (None, 726 - h, 180), (mix(114, 102) + w, None, -90), (m, 443, None), (mix(516, 532) - w, None, -90), (mix(362, 366), mix(177, 175), -155.4)], (1, 0), f)
-        one(); bent(one, lambda x, y: (600 - x, 640 - y))
     def pilcrow():
         x, y, z = 500, C, 306; a = 306; k = .5523; L, M = 62, (y + z) / 2; r = (y - z) / 2; g = L + r
         s.put([[(a, y), (g, y)], [(g, y), (g - (g - L) * k, y), (L, M + r * k), (L, M)], [(L, M), (L, M - r * k), (g - (g - L) * k, z), (g, z)], [(g, z), (a, z)], [(a, z), (a, y)]])
@@ -97,8 +95,8 @@ def more(t, w, draw, track):
     def sup(ch, x=132): return lambda: little(ch, x, 323, .56, 540, 850)
     def angle(x, a, b, d=1, f=.9): path([(x + d * a, 276 + b), (x, 276), (x + d * a, 276 - b)], f=f)
     def quote(d): n = d * (dl + 12); return n
-    def raised(x): moved(old[','], x, C + 22 - 2 * dl)
-    def lifted(x): over_end(old[','], lambda a, b: (600 - a + x, C + 22 - 2 * dl + (2 * dl - b)))
+    def raised(x): d = 237 * TILT / 2; poly([(m + x + d - v, TALL), (m + x + d + v, TALL), (m + x - d + v, TALL - 237), (m + x - d - v, TALL - 237)])
+    def lifted(x): mirrored(lambda: raised(-x))
     def sealed(ch):
         w = V * mix(.66, .52); circle = lambda R, hole=False: s.put([[(m + R * a, 355 + R * b), (m + R * (a - .5523 * b), 355 + R * (b + .5523 * a)), (m + R * (.5523 * a - b), 355 + R * (.5523 * b + a)), (m - R * b, 355 + R * a)] for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))], hole)
         circle(278); circle(278 - w, True)
@@ -150,18 +148,18 @@ def more(t, w, draw, track):
 
     out |= {
     '¡': lambda: turned(old['!'], 548), '¿': lambda: turned(old['?'], 548), '¢': cent, '£': pound, '¤': coin, '¥': both(old['Y'], lambda: bar(270, 84, 516, .8), lambda: bar(136, 84, 516, .8)), '¦': lambda: (upright(-110, 250), upright(390, 750)),
-    '§': section, '¨': lambda: twins(m), '©': lambda: sealed('C'), 'ª': lambda: little('a', 118, 384, .62, 480, 760), '«': lambda: (angle(56, 196, 200), angle(300, 196, 200)), '»': lambda: mirrored(out['«']),
-    '¬': lambda: (ba(316 - B / 2, 84, 516), box(516 - B, 70, 516, 316)), '®': lambda: sealed('R'), '¯': lambda: level(m), '°': lambda: around(m - 156, m + 156, 412, 726, mix(.84, .89)), '±': lambda: (ba(338, 84, 516), upright(130, 546), ba(B / 2, 84, 516)),
-    '²': sup('2'), '³': sup('3'), '¹': sup('1'), '´': lambda: acute(m), 'µ': lambda: (old['u'](), box(mix(84, 64), D, mix(84, 64) + V, 260)), '¶': pilcrow, '·': lambda: gem(m, 304, dl), '¸': lambda: tail(m), 'º': lambda: little('o', 114, 384, .62, 480, 760),
-    '¼': fraction('1', '4'), '½': fraction('1', '2'), '¾': fraction('3', '4'), 'Æ': Ash, 'æ': ash, 'Œ': Ethel, 'œ': ethel, 'Ð': lambda: (old['D'](), ba(362, 10, 322)), 'ð': eth, '×': lambda: (line(120, 132, 480, 492), line(120, 492, 480, 132)), '÷': lambda: (ba(312, 84, 516), gem(m, 500, dl * .92), gem(m, 124, dl * .92)),
-    'Ø': lambda: (old['O'](), flat(74, -34, 526, C + 34, .7)), 'ø': lambda: (old['o'](), flat(76, -34, 524, X + 34, .7)), 'Þ': lambda: (st(82 + v, 0, C), lane([(82 + v, 588 - B / 2), (556 - v, 588 - B / 2), (556 - v, 122 + B / 2), (82 + v, 122 + B / 2)])), 'þ': lambda: (old['p'](), box(mix(84, 66), X - 20, mix(84, 66) + V, C)), 'ß': sharp,
-    'đ': lambda: (old['d'](), bar(604, 268, 590, .84)), 'Ħ': lambda: (old['H'](), bar(544, 6, 594, .84)), 'ħ': lambda: (old['h'](), bar(604, 14, 336, .84)), 'Ł': lambda: (old['L'](), line(34, 256, 352, 436, f=.86)), 'ł': lambda: (old['l'](), line(172, 292, 460, 455, f=.86)), 'Ŋ': lambda: eng('N', mix(530, 536)), 'ŋ': lambda: eng('n', mix(516, 536)),
+    '¨': lambda: twins(m), '©': lambda: sealed('C'), 'ª': lambda: little('a', 118, 384, .62, 480, 760), '«': lambda: (angle(56, 196, 200), angle(300, 196, 200)), '»': lambda: mirrored(out['«']),
+    '¬': lambda: (ba(316 - B / 2, 84, 516), box(516 - B, 70, 516, 316)), '®': lambda: sealed('R'), '¯': lambda: level(m), '°': lambda: around(m - 156, m + 156, 414, 726, mix(.84, .89)), '±': lambda: (ba(338, 84, 516), upright(130, 546), ba(B / 2, 84, 516)),
+    '²': sup('2'), '³': sup('3'), '¹': sup('1'), '´': lambda: acute(m), 'µ': lambda: (old['u'](), box(mix(*STEM), D, mix(*STEM) + V, 260)), '¶': pilcrow, '·': lambda: s.spark(m, 304), '¸': lambda: tail(m), 'º': lambda: little('o', 114, 384, .62, 480, 760),
+    '¼': fraction('1', '4'), '½': fraction('1', '2'), '¾': fraction('3', '4'), 'Æ': Ash, 'æ': ash, 'Œ': Ethel, 'œ': ethel, 'Ð': lambda: (old['D'](), ba(362, 10, 322)), 'ð': eth, '×': lambda: (line(120, 120, 480, 480), line(120, 480, 480, 120)), '÷': lambda: (ba(300, 86, 514), s.spark(m, 488), s.spark(m, 112)),
+    'Ø': lambda: (old['O'](), flat(74, -34, 526, C + 34, .7)), 'ø': lambda: (old['o'](), flat(76, -34, 524, X + 34, .7)), 'Þ': lambda: (box(mix(84, 70), 0, mix(84, 70) + V, C), moved(lambda: (old['P'](), s.P.pop(-2)), 0, -141)), 'þ': lambda: (old['p'](), box(mix(80, 68), X - 20, mix(80, 68) + V, C)), 'ß': sharp,
+    'đ': lambda: (old['d'](), bar(604, 268, 590, .84)), 'Ħ': lambda: (old['H'](), bar(544, 6, 594, .84)), 'ħ': lambda: (old['h'](), bar(604, 14, 336, .84)), 'Ł': lambda: (old['L'](), line(34, 256, 352, 436, f=.86)), 'ł': lambda: (old['l'](), line(172, 292, 460, 455, f=.86)), 'Ŋ': lambda: eng('N', mix(530, 536)), 'ŋ': lambda: eng('n', 600 - mix(*STEM)),
     'Ŧ': lambda: (old['T'](), bar(330, 116, 484, .86)), 'ŧ': lambda: (old['t'](), bar(268, 74, 450, .86)), '–': lambda: ba(300, 60, 540), '—': lambda: ba(300, 0, 600), '‘': lambda: lifted(0), '’': lambda: raised(0), '‚': old[','], '“': lambda: (lifted(-dl - 14), lifted(dl + 14)), '”': lambda: (raised(-dl - 14), raised(dl + 14)), '„': lambda: (moved(old[','], -dl - 14), moved(old[','], dl + 14)),
-    '†': lambda: (st(m, 0, C), ba(482, 98, 502)), '‡': lambda: (st(m, 0, C), ba(520, 98, 502), ba(190, 98, 502)), '•': lambda: gem(m, 310, mix(132, 168)), '…': lambda: [gem(x, mix(68, 84), mix(68, 84)) for x in (104, 300, 496)], '‰': thousand, '′': lambda: flat(264, 470, 344, C + 22, mix(1, 1.06)), '″': lambda: (flat(mix(176, 162), 470, mix(246, 232), C + 22), flat(mix(344, 358), 470, mix(414, 428), C + 22)),
+    '†': lambda: (st(m, 0, TALL), ba(X - B / 2, m - TALL + X - B / 2, m + TALL - X + B / 2)), '‡': lambda: (st(m, 0, C), ba(520, 98, 502), ba(190, 98, 502)), '•': lambda: gem(m, 310, mix(132, 168)), '…': lambda: [s.square(x, v * (s.more if s.plain else 1)) for x in (104, 300, 496)], '‰': thousand, '′': lambda: flat(264, 470, 344, C + 22, mix(1, 1.06)), '″': lambda: (flat(mix(176, 162), 470, mix(246, 232), C + 22), flat(mix(344, 358), 470, mix(414, 428), C + 22)),
     '‹': lambda: angle(188, 214, 200), '›': lambda: mirrored(out['‹']), '⁄': lambda: flat(74, 0, 526, C), '₪': shekel, '€': euro, '₱': peso, '₴': hryvnia, '₹': rupee, '₽': ruble, 'ℇ': lambda: mirrored(old['3']), '№': number, '℗': lambda: sealed('P'), '™': mark,
     '→': even(right), '←': lambda: mirrored(even(right)), '↑': lambda: spun(even(right), 90, 300, 334), '↓': lambda: spun(even(right), -90, 300, 334), '↔': even(two), '↕': lambda: spun(even(tall), 90, 300, 334), '↗': lambda: spun(even(right), 45, 300, 334), '↖': lambda: spun(even(right), 135, 300, 334), '↘': lambda: spun(even(right), -45, 300, 334), '↙': lambda: spun(even(right), -135, 300, 334),
     '↝': even(ripple, mix(1, .84)), '↩': even(back), '↪': lambda: mirrored(even(back)), '↰': even(lambda: corner(530, 0, 420)), '↱': lambda: mirrored(even(lambda: corner(530, 0, 420))), '↳': lambda: mirrored(even(lambda: corner(530, C, 280))), '↵': even(lambda: corner(530, C, 280)), '↴': even(fall), '⇥': even(stop), '⇤': lambda: mirrored(even(stop)), '⇧': lambda: penned(shift, mix(72, 94)),
-    '∂': partial, '∆': delta, '∏': lambda: (ba(C - B / 2, 24, 576), st(150, -150, C), st(450, -150, C)), '∑': total, '−': lambda: ba(312, 84, 516), '√': root, '∞': endless, '∫': integral, '∶': lambda: (gem(m, 100 + dl, dl), gem(m, 608 - dl, dl)), '≈': lambda: (swell(100)(), swell(-100)()), '≠': lambda: (old['='](), flat(176, 60, 424, 564, .8)), '≤': lambda: compare(1), '≥': lambda: compare(-1),
+    '∂': partial, '∆': delta, '∏': lambda: (ba(C - B / 2, 24, 576), st(150, -150, C), st(450, -150, C)), '∑': total, '−': lambda: ba(300, 86, 514), '√': root, '∞': endless, '∫': integral, '∶': lambda: (gem(m, 100 + dl, dl), gem(m, 608 - dl, dl)), '≈': lambda: (swell(100)(), swell(-100)()), '≠': lambda: (old['='](), flat(176, 60, 424, 564, .8)), '≤': lambda: compare(1), '≥': lambda: compare(-1),
     '▲': lambda: poly([(14, 0), (300, 495), (586, 0)]), '▼': lambda: poly([(14, C), (586, C), (300, 215)]), '▶': lambda: poly([(54, 72), (54, 644), (549, 358)]), '◀': lambda: poly([(546, 72), (51, 358), (546, 644)]), '●': disk, '◌': ghost, '○': lambda: penned(lambda: around(15, 585, 79, 635, k=.5523, rx=290, ry=290), mix(64, 82)),
     '△': lambda: penned(lambda: triangle([(63, 130), (300, 540), (537, 130)]), mix(64, 82)), '▽': lambda: penned(lambda: triangle([(63, 588), (537, 588), (300, 178)]), mix(64, 82)), '▷': lambda: penned(lambda: triangle([(80, 121), (80, 595), (490, 358)]), mix(64, 82)), '◁': lambda: penned(lambda: triangle([(520, 121), (110, 358), (520, 595)]), mix(64, 82)), '◊': lambda: triangle([(118 - 8 * q, 322), (300, 592), (482 + 8 * q, 322), (300, 52)]),
     }

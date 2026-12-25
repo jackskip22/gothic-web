@@ -1,6 +1,8 @@
-FAMILY, VERSION = 'Gothic Web Mono', '1.103'
+FAMILY, VERSION = 'Gothic Web Mono', '1.200'
 EM, WIDE = 1000, 600
-WEIGHTS = {400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold'}
+WEIGHTS = {300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold'}
+MASTERS = 300, 400, 600
+STEPS = {500: 519}
 LINE = 1005, -295
 SPARE = 1088, 394
 TALL, SMALL = 710, 530

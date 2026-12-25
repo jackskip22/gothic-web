@@ -59,15 +59,18 @@ def even(q, u, y):
     return np.interp(at, far, r.real) + 1j * np.interp(at, far, r.imag)
 
 def flow(s, nodes, level=(0, 0), f=1, cuts=1):
-    rad = lambda n: (n[0], n[1], None if n[2] is None else n[2] * pi / 180); sides = [], []
-    whole = solve([rad(n) for n in nodes])
-    for i, p in enumerate(whole):
-        z, a = places(p); u = np.exp(1j * a); w = np.hypot(s.V * u.imag, s.B * u.real) * f / 2; n = (len(z) - 1) // cuts
-        for side, sign in zip(sides, (1, -1)):
-            q = z + 1j * u * w * sign
+    rad = lambda n: (n[0], n[1], None if n[2] is None else n[2] * pi / 180); whole = solve([rad(n) for n in nodes]); ends = []
+    for sign in (1, -1):
+        lines = []
+        for i, p in enumerate(whole):
+            z, a = places(p); u = np.exp(1j * a); w = np.hypot(s.V * u.imag, s.B * u.real) * f / 2; q = z + 1j * u * w * sign
             if i == 0 and level[0]: q = even(q[::-1], -u[0], z[0].imag)[::-1]
             if i == len(whole) - 1 and level[1]: q = even(q, u[-1], z[-1].imag)
-            go = np.gradient(q); go /= np.abs(go); go[0], go[-1] = (u[0] if s.V == s.B else go[0]), (u[-1] if s.V == s.B else go[-1])
-            for c in range(cuts): lo, hi = c * n, (c + 1) * n if c < cuts - 1 else len(z) - 1; side.append(cubic(q[lo:hi + 1], go[lo], go[hi]))
-    left, right = sides; back = [c[::-1] for c in right[::-1]]; s.put(left + [[left[-1][-1], back[0][0]]] + back + [[back[-1][-1], left[0][0]]])
+            go = np.gradient(q); go /= np.abs(go)
+            for k in (0, -1):
+                if s.V == s.B or abs(np.sin(2 * a[k])) < 1e-6: go[k] = u[k]
+            lines.append((q, go))
+        for (_, a), (_, b) in zip(lines, lines[1:]): m = a[-1] + b[0]; a[-1] = b[0] = m / abs(m)
+        ends.append([cubic(q[lo:hi + 1], go[lo], go[hi]) for q, go in lines for n in [(len(q) - 1) // cuts] for c in range(cuts) for lo, hi in [(c * n, (c + 1) * n if c < cuts - 1 else len(q) - 1)]])
+    left, right = ends; back = [c[::-1] for c in right[::-1]]; s.put(left + [[left[-1][-1], back[0][0]]] + back + [[back[-1][-1], left[0][0]]])
     return whole

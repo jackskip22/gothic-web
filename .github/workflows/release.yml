@@ -45,5 +45,6 @@ jobs:
             git tag "$tag" "$release"
             git push origin "refs/tags/$tag"
           fi
-          gh release create "$tag" --verify-tag --title "$version" --notes-file "$notes_file"
+          git -C "$GITHUB_WORKSPACE" archive --format=zip --prefix="$name-$version/" -o "$RUNNER_TEMP/$name-$version.zip" "$release" fonts OFL.txt
+          gh release create "$tag" --verify-tag --title "$version" --notes-file "$notes_file" "$RUNNER_TEMP/$name-$version.zip"
           echo "released $tag" | tee -a "$GITHUB_STEP_SUMMARY"

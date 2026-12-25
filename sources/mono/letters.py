@@ -1,11 +1,11 @@
 import math
 from types import SimpleNamespace
 from .more import more
-from .strokes import LIFT, strokes
+from .strokes import ELBOW, LIFT, strokes
 
 X, C, A, D, O = (530, 710, 722, -164, 12)
 Q = 0.62
-TILT = 22.2
+TILT = 22
 
 def mix(a, b, t):
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
@@ -34,17 +34,34 @@ def across(c, d, h):
         x = (p[3][0] + r[3][0]) / 2
     return (p, r)
 
-RISE, SLIM, FULL = 1 / 3, 2 / 3, 1.14
+RISE, SLIM, FULL, GAP, MORE = 1 / 3, 2 / 3, 1.14, 72, 1.22
+
+def stroke(q):
+    return (77 + 48 * q, 77 + 27 * q) if q > 0 else (77 + 51 * q,) * 2
 
 class Pen:
 
-    def __init__(s, w):
-        q = (w - 400) / 300
-        mix = lambda a, b: a + (b - a) * q
-        s.V, s.B = (mix(77, 133), mix(77, 111))
+    def __init__(s, w, plain=False, own=None):
+        q = s.q = (w - 400) / 300
+        s.plain = plain
+        s.more = MORE
+        s.V, s.B = stroke(q)
+        if own:
+            s.V, s.B, s.q, k = (*own, 1)[:4]
+            s.more = (MORE - max(0, s.V * k - 116) * .0022) * k
+        t = max(0, (-s.q - 1 / 3) * 1.5)
+        s.round = .6 - .0477 * t
+        s.more *= 1 + .8 * t
         s.h = 0
         s.P = []
         s.up = RISE
+
+    def take(s, c):
+        from .strokes import PEN
+        a, b = PEN.get(c, (1, 1))
+        k = min(1, a + (b - a) * s.q)
+        s.V, s.B = s.V * k, s.B * k
+        return s
 
     def thick(s, a, b, f=1):
         dx, dy = (b[0] - a[0], b[1] - a[1])
@@ -70,7 +87,29 @@ class Pen:
     def box(s, a, b, c, d):
         s.poly([(a, b), (a, d), (c, d), (c, b)])
 
+    def square(s, x, y, a=None):
+        if s.plain:
+            r = (a or s.V * s.more) / 2
+            k = r * .5523
+            return s.put([[(x + a * r, y + b * r), (x + a * r - b * k, y + b * r + a * k), (x - b * r + a * k, y + a * r + b * k), (x - b * r, y + a * r)] for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))])
+        a = (a or s.V) / 2
+        s.box(x - a, y - a, x + a, y + a)
+
+    def foot(s, x):
+        if s.plain:
+            s.square(x, s.V * s.more / 2)
+            return s.V * s.more + GAP - 12 * s.q
+        h = (s.V / 2 + 36) * FULL
+        y = s.V * MORE / 2 - h * s.up + 12
+        s.spark(x, y)
+        return y + h + GAP - 14 * s.q
+
+    def spark(s, x, y): s.gem(x, y, s.V / 2 + 36)
+
     def gem(s, x, y, h, w=None):
+        if s.plain:
+            d = s.V * s.more
+            return s.square(x, max(714 + 26 * s.q - d / 2, 582 + max(0, s.V - 116) * .6 + d / 2) if y > 560 else y, h * 1.1 if h < 50 else s.V * 1.9 if y == 310 else None)
         if w is None:
             h *= FULL
             w = h * SLIM
@@ -283,29 +322,30 @@ def _swiss():
         s.box(a, y - s.B / 2, b, y + s.B / 2)
 
     def dot(s, x, y):
-        d = s.V * 0.5 + 36
-        s.gem(x, y, d)
+        s.gem(x, y, s.V * 0.5 + 36)
 
     def mirror(s):
         s.P[:] = [[tuple(((600 - x, y) for x, y in k))[::-1] for k in p][::-1] for p in s.P]
 
+    def square(s, x, y):
+        s.square(x, y + s.V * (s.more if s.plain else 1) / 2)
+
     @on(',')
     def comma(s, q):
-        d = s.V * 0.5 + 36
-        h = d * FULL
-        y, w = (d + h * s.up, h * SLIM)
-        s.poly([(m - w, y), (m, d + h), (m + w, y), (m - d * 0.12, -d * 1.5), (m - d * 0.96, -d * 1.5), (m - w * 0.2, d - h + h * (1 + s.up) * 0.2)])
+        v, low = s.V / 2, -88 - 12 * q
+        d = (s.V - low) * math.tan(math.radians(TILT))
+        s.poly([(m - v, s.V), (m + v, s.V), (m + v - d, low), (m - v - d, low)])
 
     @on(';')
     def semi(s, q):
         comma(s, q)
-        dot(s, m, X - (s.V * 0.5 + 36))
+        square(s, m, X - s.V * (s.more if s.plain else 1))
 
     @on('i')
     def i_(s, q):
         z, V, B, v, T, b = tools(s, q)
         x = z(326, 328)
-        bar(s, z(72, 60), z(548, 560), B / 2)
+        bar(s, z(66, 56), z(540, 552), B / 2)
         bar(s, z(84, 72), x + v, X - B / 2)
         s.box(x - v, 0, x + v, X)
         dot(s, x, X + LIFT + z(60, 40) + s.V * 0.5 + 36)
@@ -315,7 +355,7 @@ def _swiss():
         z, V, B, v, T, b = tools(s, q)
         x = z(390, 394)
         bar(s, z(108, 94), x + v, X - B / 2)
-        s.run([(x, X, -90), (x, z(-4, 32), -90), (z(270, 250), D + O + B / 2, 180), (z(102, 90), D + O + B / 2, 180)])
+        e, y = z(*ELBOW), D + O + B / 2; s.run([(x, X, -90), (x, y + e, -90), (x - e, y, 180), (z(102, 90), y, 180)])
         dot(s, x, X + LIFT + z(60, 40) + s.V * 0.5 + 36)
 
 
@@ -365,7 +405,7 @@ def _swiss():
             for u in (1, -1):
                 y = lambda a: 320 + (a - 320) * u
                 k = lambda a: g(a) * u
-                s.run([(x(490), y(780 - h), k(180)), (x(z(404, 412)), y(780 - h), k(180)), (x(z(280, 284)), y(z(604, 584)), k(-90)), (x(z(280, 284)), y(z(476, 464)), k(-90)), (x(z(150, 144)), y(320), k(180)), (x(z(110, 104)), y(320), k(180))], f=0.96)
+                s.run([(x(490), y(780 - h), k(180)), (x(z(280, 284) + z(*ELBOW)), y(780 - h), k(180)), (x(z(280, 284)), y(780 - h - z(*ELBOW)), k(-90)), (x(z(280, 284)), y(z(476, 464)), k(-90)), (x(z(150, 144)), y(320), k(180)), (x(z(110, 104)), y(320), k(180))], f=0.96)
         return f
     G['{'] = brace(1)
     G['}'] = brace(-1)
@@ -376,7 +416,7 @@ def _swiss():
     @on('`')
     def grave(s, q):
         w = s.V * 1.3
-        s.poly([(200, 728), (200 + w, 728), (400, 512), (400 - w * 0.84, 512)])
+        d = 216 * math.tan(math.radians(33)) / 2; s.poly([(m - d - w / 2, 728), (m - d + w / 2, 728), (m + d + w / 2, 512), (m + d - w / 2, 512)])
 
     @on('~')
     def tilde(s, q):
@@ -384,11 +424,10 @@ def _swiss():
 
     @on('!')
     def bang(s, q):
-        s.box(m - s.V / 2, 238 + q * 32, m + s.V / 2, C)
-        dot(s, m, s.V * 0.5 + 36)
+        s.box(m - s.V / 2, s.foot(m), m + s.V / 2, C)
     RX = RY = 277
     U = 14
-    TAN = math.tan(math.radians(22.2))
+    TAN = math.tan(math.radians(22))
     NH, LH = (562, 393)
     m = 300
 
@@ -480,45 +519,28 @@ def _swiss():
     @of('%')
     def pct(s, q, c):
         V, B = (s.V, s.B)
-        f = z(0.84, 0.72, q)
-        w = V * z(0.86, 0.74, q)
-        for L, lo in ((14, C - 334 + 12), (298, -12)):
-            l, r, b, t = edges(s, L, L + 288, lo, lo + 334, f)
-            track(s, [(l, b), (l, t), (r, t), (r, b)], True, f=f)
+        f = 1
+        w = math.hypot(V, B * TAN)
+        tall = 288 * (X + 2 * O) / 488
+        for L, lo in ((14, C + O - tall), (298, -O)):
+            l, r, b, t = edges(s, L, L + 288, lo, lo + tall, f)
+            track(s, [(l, b), (l, t), (r, t), (r, b)], True, f=f, k=.6)
         s.poly([(300 - w / 2 - 355 * TAN, 0), (300 + w / 2 - 355 * TAN, 0), (300 + w / 2 + 355 * TAN, C), (300 - w / 2 + 355 * TAN, C)])
 
 
-    @of('PRB')
-    def P_(s, q, c):
-        L = z(84, 70, q)
-        l, r, b, t = edges(s, L, 556, 0, C)
-        s.box(L, 0, L + s.V, C)
-        a = l
-        if c == 'P':
-            track(s, [(a, t), (r, t), (r, z(312, 306, q)), (a, z(312, 306, q))], rx=232, k=.6)
-        if c == 'R':
-            y = z(320, 314, q)
-            track(s, [(a, t), (r - 10, t), (r - 10, y), (a, y)], rx=228, k=.6)
-            w = s.V * 1.06
-            x = min(r - 10 - y * TAN + 6, 560 - w / 2 - y * TAN)
-            s.poly([(x - w / 2, y), (x + w / 2, y), (x + w / 2 + y * TAN, 0), (x - w / 2 + y * TAN, 0)])
-        if c == 'B':
-            y = 370
-            track(s, [(a, t), (r - 22, t), (r - 22, y), (a, y)], rx=202, k=.6)
-            track(s, [(a, y), (r, y), (r, b), (a, b)], rx=218, k=.6)
-
-    G['.'] = lambda s, q: dot(s, 300, s.V * 0.5 + 36)
-    G[':'] = lambda s, q: (dot(s, 300, s.V * 0.5 + 36), dot(s, 300, X - (s.V * 0.5 + 36)))
+    G['.'] = lambda s, q: square(s, 300, 0)
+    G[':'] = lambda s, q: (square(s, 300, 0), square(s, 300, X - s.V * (s.more if s.plain else 1)))
     G |= strokes(track)
     return (G, track)
 SWISS, track = _swiss()
 
-def draw(c, w):
-    s = Pen(w)
+def draw(c, w, plain=False, own=None):
+    s = Pen(w, plain, own)
+    s.take(c)
     V, B = (s.V, s.B)
     m = 300
     v = V / 2
-    q = (w - 400) / 300
+    q = s.q
     run, poly, p = (s.run, s.poly, s.path)
     st = lambda x, a, z: s.box(x - v, a, x + v, z)
     ba = lambda y, a, z: s.box(a, y - B / 2, z, y + B / 2)
