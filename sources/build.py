@@ -12,6 +12,7 @@ from make import glyph, named, sliced, sound, titled
 from pen import draw, sort
 from rules import AIR, DOWN, DRAWN, EM, FULLWIDTH, HANG, INWARD, KANA, KANJI, KEEP, LATIN, LEAN, LEG, MARK, MEANT, NAMES, PICTURES, SHAPES, SHEET, SIGNS, SMALL, SPEECH, STYLES, SYMBOLS, UP, VERSION
 from interface.build import main as interface, speech
+from korean.files import main as korean
 from mono.build import main as mono
 from styles import Letter
 from weigh import fine, split, weigh
@@ -159,7 +160,7 @@ def main(out):
         for style in STYLES:
             made, family, plain, look, weight = font(style, found, pairs, pool); path = out / 'fonts/ttf' / f'{plain}-{look}.ttf'; made.save(path); file = plain if look == 'Regular' else plain + look
             css += sliced(path, out, file, family, weight)
-    css += mono(out)
+    css = korean(out, css + mono(out))
     (out / SHEET).write_text('\n'.join(css) + '\n')
     print(len(found), 'letters,', len(STYLES) + 2, 'styles')
 

@@ -9,6 +9,7 @@ from fontTools.ttLib import TTFont
 from build import HERE, letters
 from rules import DOWN, HANG, SHAPES, STYLES, SYMBOLS, UP
 from interface.build import letters as interface
+from korean.laws import ALL as KOREAN, drawings, firm, jobs as korean, judged, looked, twins
 from interface.rules import WEIGHTS
 from mono.laws import broken, leaning
 from mono.japanese import CELL, signs as eastern, width
@@ -17,6 +18,7 @@ from mono.shaped import accents
 from mono.world import SAME, STRESSED, script
 from mono.rules import EMPTY, LINE, TERMINAL, LOOSE, NEEDS, RANGES, WORLD, SPARE, WEIGHTS as CODE, WIDE, characters
 
+hangul = set(KOREAN)
 ALIKE = {'ヘへ', 'ベべ', 'ペぺ', '＠@', 'lI', 'ĐÐ', '‚,', 'ȚŢ', 'țţ', 'ŢȚ', 'ţț', '\ue0bf\ue0b9', '\ue0bd\ue0bb'}
 SOLID = 0xe0a2, *range(0xe0b0, 0xe0c0, 2)
 STEPS = {'Medium': 'ĄĮį', 'Edge': '球静段流濃致校野貧賃貿健傾兵興茨蚕造選銭鮮', 'Retro': 'め部布', 'Neon': '近貿', 'Mono': '毀', 'Mono-Medium': '殿贈錯'}
@@ -110,7 +112,7 @@ def kink(ring, wide=25):
     return most
 
 def curved(path):
-    bad = []; font = TTFont(path); shapes, names = font.getGlyphSet(), font.getBestCmap()
+    bad = []; font = TTFont(path); shapes, names = font.getGlyphSet(), {c: n for c, n in font.getBestCmap().items() if chr(c) not in hangul}
     for code in names:
         pen = DecomposingRecordingPen(shapes); shapes[names[code]].draw(pen); runs = list(bends(pen))
         if (off := max((kink(r, 7 if code in east else 25) for r in runs), default=0)) >= 3 and chr(code) not in 'gĝğġģ': bad.append(f'{path.name}: a bend of {off:.1f} in {chr(code)}')
@@ -123,7 +125,9 @@ def curved(path):
 
 def ink(path):
     font = TTFont(path); shapes, out = font.getGlyphSet(), {}
-    for code, name in font.getBestCmap().items(): pen = AreaPen(shapes); shapes[name].draw(pen); out[code] = abs(pen.value)
+    for code, name in font.getBestCmap().items():
+        if chr(code) in hangul: continue
+        pen = AreaPen(shapes); shapes[name].draw(pen); out[code] = abs(pen.value)
     return out
 
 line = UP, -DOWN, 0, UP, -DOWN, UP, -HANG; fonts = sorted((root / 'fonts/ttf').glob('*.ttf')); code = {c for c in characters() if c not in EMPTY}; east = {ord(c) for c in eastern()}
@@ -132,9 +136,11 @@ with Pool() as pool:
     sound = pool.map_async(opened, sorted(files, key=lambda p: -p.stat().st_size), 1); laws = [pool.apply_async(f) for f in (broken, leaning, astray)]; strokes = pool.map_async(true, list(dict.fromkeys(eastern())), 24)
     looks = [family(pool, [p for p in fonts if p not in mono and p not in web], wide, len(STYLES), line), family(pool, web, even, len(WEIGHTS), line), family(pool, mono, code | east, 2 * len(CODE), (*LINE, 0, *LINE, SPARE[0], -SPARE[1]), -345, 966)]
     curves = pool.map_async(curved, mono, 1); weights = pool.map_async(ink, [root / f'fonts/ttf/GothicWebMono-{look}.ttf' for look in ('Light', 'SemiBold', 'LightItalic', 'SemiBoldItalic')], 1)
+    signs = pool.imap_unordered(looked, korean(root), 1); firmness = pool.map_async(firm, drawings(), 1); alike = pool.map_async(twins, fonts, 1)
     for look in looks: joined(*look)
     for part in (*sound.get(), *curves.get(), *strokes.get(), *(l.get() for l in laws)): bad += part
-    light, heavy, *slanted = weights.get()
+    light, heavy, *slanted = weights.get(); bad += judged(signs, root)
+    for part in (*firmness.get(), *alike.get()): bad += part
 for code, much, heavy in [(c, much, b) for a, b in ((light, heavy), slanted) for c, much in a.items()]:
     if much and heavy[code] < 1.195 * much and not 0x2580 <= code < 0x25a0 and code not in SOLID and chr(code) not in '▲▶▼◀●■▪◆§【】〓': bad.append(f'Mono: {chr(code)} is hardly bolder in SemiBold, {heavy[code] / much:.2f}')
 for name, signs in {name: {c for c in characters() if script(c) == name} for name in ('cyrillic', 'greek', 'terminal', 'all')}.items():
@@ -148,4 +154,4 @@ for look in ('', 'Italic'):
     if parts['all'] != set(characters((RANGES,))) or parts['signs'] | parts['accents'] < set(characters((NEEDS,))): bad.append('Mono: a web part holds other letters')
 pieces = [set(TTFont(root / f'fonts/webfonts/GothicWebMono-{name}.woff2').getBestCmap()) for name in ('kana', *(f'kanji-{n}' for n in range(1, 8)))]
 if sum(map(len, pieces)) != len(set().union(*pieces)) or set().union(*pieces) != east | {0x3000}: bad.append('Mono: the Japanese parts overlap or miss letters')
-print(len(files), 'files,', len(wide), 'letters,', len(characters()) + len(east) + 1, 'in Mono'); print('\n'.join(bad) or 'all good'); sys.exit(bool(bad))
+print(len(files), 'files,', len(wide), 'letters,', len(characters()) + len(east) + 1, 'in Mono,', len(KOREAN), 'in Korean'); print('\n'.join(bad) or 'all good'); sys.exit(bool(bad))

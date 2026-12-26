@@ -2,7 +2,7 @@
 
 # Gothic Web
 
-A Japanese and Latin font in seven styles.
+A Japanese, Korean and Latin font in seven styles.
 
 ![Gothic Web](https://raw.githubusercontent.com/jackskip22/gothic-web/main/pictures/night.jpg)
 
