@@ -1,7 +1,7 @@
 from math import atan2, cos, degrees, hypot, radians, sin, tan
 from .flow import flow, places, solve
 
-CAP, LOW, DEEP, OVER, MID, WAIST, HIP, AXIS = 710, 530, -164, 6, 300, 370, 320, 300
+CAP, LOW, DEEP, OVER, MID, WAIST, HIP, AXIS = 710, 530, -188, 6, 300, 370, 320, 300
 TALL = 737
 FOOT, HEAD, HIGH = -140, 780, 562
 UP, FALL, LIFT = 79, 101, 22
@@ -247,7 +247,7 @@ def strokes(track):
         return right, k, [(k - left - 11 - v, high, FALL), (None, LOW + OVER - b, 180), (k - right + v, None, -90), (300, 267, -11), (k - left - v, None, -90), (None, b - OVER, 180), (k - right - 14 + v, LOW - high, FALL)]
     @on('a')
     def a_(s, z, c):
-        right, k, nodes = curl(s, z); v = s.V / 2; line = flow(s, [(None if x is None else k - x, y, 180 - a) for x, y, a in nodes[:5]] + [(None, s.B / 2, 0), (right - v, z(206, 214), 90)], (1, 0)); s.box(right - s.V, 0, right, line[2]['a'][1])
+        right, k, nodes = curl(s, z); v = s.V / 2; line = flow(s, [(None if x is None else k - x, y, 180 - a) for x, y, a in nodes[:5]] + [(None, s.B / 2, 0), (right - v, z(206, 214), 90)], (1, 0)); s.box(right - s.V, 0, right, line[2]['a'][1]); s.box(right - s.V / 2, 0, right + 34, s.B); s.P[:] = [[tuple((x + 14, y) for x, y in e) for e in k] for k in s.P]
 
     @on('s')
     def s_(s, z, c): flow(s, curl(s, z)[2], (1, 1))
@@ -272,7 +272,7 @@ def strokes(track):
     @on('OQ0')
     def O_(s, z, c):
         l = LEFT if c == '0' else 42; whole(s, l, 600 - l, LOW_, HIGH_, CROWN)
-        if c == '0': s.gem(MID, 355, z(144, 128), z(144, 128) * TILT)
+        if c == '0': s.gem(MID, 355, z(162, 144), z(162, 144) * TILT)
         if c == 'Q': w = s.V * 1.04; x, d = MID + 36, 338 * TILT; s.poly([(x - w / 2, 226), (x + w / 2, 226), (x + w / 2 + d, -112), (x - w / 2 + d, -112)])
     @on('D')
     def D_(s, z, c): l, r = z(84, 70), z(558, 562); s.box(l, 0, l + s.V, CAP); lobe(s, l, r, 0, CAP, CROWN, r - 258)
@@ -341,7 +341,7 @@ def strokes(track):
 
     @on('bdpq')
     def b_(s, z, c):
-        L = z(80, 68); s.box(L, 0 if c in 'bd' else DEEP + 12, L + s.V, TALL if c in 'bd' else LOW); whole(s, L, L + 464, 0, LOW, ARCH)
+        L = z(72, 60); s.box(L, 0 if c in 'bd' else DEEP + 12, L + s.V, TALL if c in 'bd' else LOW); whole(s, L, L + 478, 0, LOW, ARCH)
         if c in 'dq': mirror(s)
 
     @on('g')

@@ -10,7 +10,7 @@ def between(looks, stops, at):
     i = next(i for i, s in enumerate(stops) if s > at) - 1; t = (at - stops[i]) / (stops[i + 1] - stops[i])
     return [[[tuple(p + (q - p) * t for p, q in zip(a, b)) for a, b in zip(c, d)] for c, d in zip(e, f)] for e, f in zip(looks[i], looks[i + 1])]
 
-def outline(rings, size):
+def outline(rings, size, slack=.6):
     edge = sum(hypot(c[-1][0] - c[0][0], c[-1][1] - c[0][1]) for r in rings for c in r)
     for step in (0, 1, 2, 4, 8):
         near = (lambda p: p) if not step else lambda p: (round(p[0] * step) / step, round(p[1] * step) / step); path = Shape(); pen = path.getPen()
@@ -19,18 +19,18 @@ def outline(rings, size):
             for piece in ring: pen.lineTo(near(piece[1])) if len(piece) == 2 else pen.curveTo(*map(near, piece[1:]))
             pen.closePath()
         path.simplify(fix_winding=True, keep_starting_points=False, clockwise=False)
-        if abs(abs(path.area) - size) < 120 + edge * .6: return path
+        if abs(abs(path.area) - size) < 120 + edge * slack: return path
 
-def otf(ttf, drawn, stops, at, to):
+def otf(ttf, drawn, stops, at, to, k=1):
     font = TTFont(ttf, recalcTimestamp=False); names = font.getBestCmap(); made = {}; shapes = font.getGlyphSet()
     for name in font.getGlyphOrder():
         pen = T2CharStringPen(font['hmtx'][name][0], None); ch = next((chr(c) for c, n in names.items() if n == name and chr(c) in drawn), None)
         if ch:
-            flat = Shape(); shapes[name].draw(flat.getPen(glyphSet=shapes)); path = outline(between(drawn[ch], stops, at), abs(flat.area))
+            flat = Shape(); shapes[name].draw(flat.getPen(glyphSet=shapes)); path = outline(between(drawn[ch], stops, at), abs(flat.area), .6 if k == 1 else .9)
             if path is None: raise ValueError(f'{ttf}: {ch}')
             path.draw(pen)
         elif name == '.notdef':
-            for r in ([(80, 0), (520, 0), (520, 710), (80, 710)], [(140, 60), (140, 650), (460, 650), (460, 60)]): pen.moveTo(r[0]); [pen.lineTo(p) for p in r[1:]]; pen.closePath()
+            for r in ([(80, 0), (520, 0), (520, 710), (80, 710)], [(140, 60), (140, 650), (460, 650), (460, 60)]): r = [(x * k, y * k) for x, y in r]; pen.moveTo(r[0]); [pen.lineTo(p) for p in r[1:]]; pen.closePath()
         made[name] = pen.getCharString()
     ps = font['name'].getDebugName(6); fb = FontBuilder(font=font); fb.isTTF = False
     for tag in ('glyf', 'loca', 'gasp', 'fpgm', 'prep', 'cvt '):

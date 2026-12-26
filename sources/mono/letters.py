@@ -1,9 +1,9 @@
 import math
 from types import SimpleNamespace
 from .more import more
-from .strokes import ELBOW, LIFT, strokes
+from .strokes import ELBOW, LIFT, TALL, strokes
 
-X, C, A, D, O = (530, 710, 722, -164, 12)
+X, C, A, D, O = (530, 710, 722, -188, 12)
 Q = 0.62
 TILT = 22
 
@@ -34,7 +34,7 @@ def across(c, d, h):
         x = (p[3][0] + r[3][0]) / 2
     return (p, r)
 
-RISE, SLIM, FULL, GAP, MORE = 1 / 3, 2 / 3, 1.14, 72, 1.22
+RISE, SLIM, FULL, GAP, MORE, DOT = 1 / 3, 2 / 3, 1.14, 72, 1.22, 1.14
 
 def stroke(q):
     return (77 + 48 * q, 77 + 27 * q) if q > 0 else (77 + 51 * q,) * 2
@@ -99,12 +99,11 @@ class Pen:
         if s.plain:
             s.square(x, s.V * s.more / 2)
             return s.V * s.more + GAP - 12 * s.q
-        h = (s.V / 2 + 36) * FULL
-        y = s.V * MORE / 2 - h * s.up + 12
-        s.spark(x, y)
-        return y + h + GAP - 14 * s.q
+        s.square(x, s.dot / 2, s.dot)
+        return s.dot + GAP - 12 * s.q
 
-    def spark(s, x, y): s.gem(x, y, s.V / 2 + 36)
+    dot = property(lambda s: s.V * DOT)
+    def spark(s, x, y): s.gem(x, y, s.V / 2 + 36) if s.plain else s.square(x, y, s.dot)
 
     def gem(s, x, y, h, w=None):
         if s.plain:
@@ -322,7 +321,7 @@ def _swiss():
         s.box(a, y - s.B / 2, b, y + s.B / 2)
 
     def dot(s, x, y):
-        s.gem(x, y, s.V * 0.5 + 36)
+        s.square(x, TALL - s.dot / 2, s.dot)
 
     def mirror(s):
         s.P[:] = [[tuple(((600 - x, y) for x, y in k))[::-1] for k in p][::-1] for p in s.P]
