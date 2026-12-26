@@ -1,6 +1,6 @@
 FAMILY = 'Gothic Web'
 EM = 1000
-UP, DOWN = 880, 120
+UP, DOWN, HANG = 880, 120, 210
 WEIGHTS = {300: 'Light', 400: 'Regular', 500: 'Medium', 700: 'Bold', 900: 'Black'}
 LEAN = .0699
 FAT = 500

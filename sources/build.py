@@ -10,7 +10,7 @@ from kern import kerned, written
 from level import even
 from make import glyph, named, sliced, sound, titled
 from pen import draw, sort
-from rules import AIR, DOWN, DRAWN, EM, FULLWIDTH, INWARD, KANA, KANJI, KEEP, LATIN, LEAN, LEG, MARK, MEANT, NAMES, PICTURES, SHAPES, SHEET, SIGNS, SMALL, SPEECH, STYLES, SYMBOLS, UP, VERSION
+from rules import AIR, DOWN, DRAWN, EM, FULLWIDTH, HANG, INWARD, KANA, KANJI, KEEP, LATIN, LEAN, LEG, MARK, MEANT, NAMES, PICTURES, SHAPES, SHEET, SIGNS, SMALL, SPEECH, STYLES, SYMBOLS, UP, VERSION
 from interface.build import main as interface, speech
 from mono.build import main as mono
 from styles import Letter
@@ -140,7 +140,7 @@ def font(style, found, pairs, pool):
     for g in glyphs.values(): g.recalcBounds(fb.font['glyf'])
     fb.setupHorizontalMetrics({n: (widths[n], g.xMin if g.numberOfContours else 0) for n, g in glyphs.items()}); fb.setupHorizontalHeader(ascent=UP, descent=-DOWN)
     titled(fb, family, look)
-    fb.setupOS2(version=4, sTypoAscender=UP, sTypoDescender=-DOWN, sTypoLineGap=0, usWinAscent=UP, usWinDescent=DOWN, usWeightClass=weight, fsType=0, sxHeight=round(LATIN['high'] * .586), sCapHeight=LATIN['high'], fsSelection=0xC0)
+    fb.setupOS2(version=4, sTypoAscender=UP, sTypoDescender=-DOWN, sTypoLineGap=0, usWinAscent=UP, usWinDescent=HANG, usWeightClass=weight, fsType=0, sxHeight=round(LATIN['high'] * .586), sCapHeight=LATIN['high'], fsSelection=0xC0)
     fb.setupPost(italicAngle=0); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
     fb.addOpenTypeFeatures('languagesystem DFLT dflt; languagesystem latn dflt; feature kern {' + written(pairs, found, named) + '} kern;')
     return fb.font, family, plain, look, weight

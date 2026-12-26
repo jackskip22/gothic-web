@@ -1,18 +1,23 @@
 from math import asin, atan, cos, hypot, pi, radians, sin, tan
+from types import SimpleNamespace
 from unicodedata import name, normalize
 from .flow import flow
+from .needs import needs
 from .rules import EMPTY, characters
-from .strokes import STEM, TALL, TILT
+from .strokes import ELBOW, STEM, TALL, TILT
+from .terminal import terminal
+from .world import SAME
 
 RISE, HIGH, HOOK = 180, 562, 393
-SPOTS = {'i': 335, 'j': 398, 'J': 468, 'r': 330, 'R': 296, 'h': 142, 'l': 310, 'L': 178, 'D': 284, 'E': 312, 'T': 300, 'd': 300}
+SPOTS = {'i': 335, 'j': 398, 'J': 468, 'r': 330, 'R': 296, 'h': 142, 'l': 310, 'L': 178, 'D': 284, 'E': 312, 'T': 300, 'd': 300, 'ι': 286}
 HOOKS = {'A': 528, 'a': 520, 'E': 474, 'e': 404, 'I': 420, 'i': 486, 'U': 350, 'u': 473}
+LEANT = {'i': 306, 'a': 288, 'r': 340}, {'a': 484, 'i': 462}
 ENDS = {'LEFT': 0, 'RIGHT': 1, 'UP': 2, 'DOWN': 3}
 
 def more(t, w, draw, track):
     s, m, q, C, X, D, O, A = t.s, 300, t.q, 710, 530, -176, 6, 718
     V, B, v, dl, run, poly, path, box, st, ba, line, e = t.V, t.B, t.v, t.dl, t.run, t.poly, t.p, s.box, t.st, t.ba, t.line, t.e
-    old = dict(e); out = {}; mix = lambda a, b: a + (b - a) * q
+    spots, hooks = (SPOTS | LEANT[0], HOOKS | LEANT[1]) if t.italic else (SPOTS, HOOKS); old = dict(e); out = {}; mix = lambda a, b: a + (b - a) * q
 
     def bent(f, spot, flip=False):
         n = len(s.P); f(); s.P[n:] = [[[spot(*p) for p in c][::-1 if flip else 1] for c in (k[::-1] if flip else k)] for k in s.P[n:]]
@@ -52,13 +57,18 @@ def more(t, w, draw, track):
     def side(x, lo): flat(x - 14, lo, x + 24, A, .76)
     MARKS = {'\u0300': grave, '\u0301': acute, '\u0302': roof, '\u0303': wave, '\u0304': level, '\u0306': cup, '\u0307': dot, '\u0308': twins, '\u030a': halo, '\u030b': pair, '\u030c': lambda x, dy=0: roof(x, dy, True)}
     def marked(base, mark):
-        x = SPOTS.get(base, 300); high = base.isupper() or base in 'hl'; body = {'i': out['ı'], 'j': dotless}.get(base, old[base])
+        base = SAME.get(base, base)
+        x = spots.get(base, 300); high = base.isupper() or base in 'hl'; body = old[base] if mark == '\u0328' else {'i': out['ı'], 'j': dotless}.get(base, old[base])
         if mark == '\u030c' and base in 'dlLt':
             moved(body, *{'d': (-34,), 'l': (-24,), 'L': (0,), 't': (-20,)}[base]); side({'d': 556, 'l': 466, 'L': 420, 't': 440}[base], 566 if base != 't' else 620)
         elif mark == '\u0327': body(); tail(300, 1 if base == 'T' else .74) if base in 'CcSsTt' else over(296) if base == 'g' else under(300 if base not in 'l' else 308)
-        elif mark == '\u0328': body(); hook(HOOKS[base])
+        elif mark == '\u0326': body(); under(300)
+        elif mark == '\u0328': body(); hook(hooks[base])
         else: body(); MARKS[mark](x, RISE + (TALL - C) * (base in 'hl') if high else 0)
 
+    def stressed(base, push):
+        n = len(s.P); old[base](); s.P[n:] = [[[(x + push * max(0, min(1, (450 - x) / 290)), y) for x, y in c] for c in k] for k in s.P[n:]]; flat(mix(38, 44), 580, mix(92, 98), 726, mix(.9, .84))
+    def both_marks(x): [s.square(x + a * mix(146, 172), TALL - s.dot / 2, s.dot) if not s.plain else gem(x + a * mix(146, 172), 660, mix(62, 86)) for a in (-1, 1)]; flat(x - 27, low + 10, x + 27, top + 20, mix(.9, .78))
     def edges(L, R, lo, hi, f=1): return L + s.V * f / 2, R - s.V * f / 2, lo + s.B * f / 2, hi - s.B * f / 2
     def around(L, R, lo, hi, f=1, **how): l, r, b, u = edges(L, R, lo, hi, f); track(s, [(l, b), (l, u), (r, u), (r, b)], True, f=f, **how)
     def lane(points, f=1, hook=(None, None), **how): track(s, points, hook=hook, f=f, **how)
@@ -69,6 +79,7 @@ def more(t, w, draw, track):
         return (x, ty + (ry if h > ty else -ry), way), ('r', h)
 
     dotless = lambda: (old['j'](), s.P.pop())
+    out['ȷ'] = dotless
     out['ı'] = lambda: (old['i'](), s.P.pop())
 
     def eye(L, R, f):
@@ -163,11 +174,13 @@ def more(t, w, draw, track):
     '▲': lambda: poly([(14, 0), (300, 495), (586, 0)]), '▼': lambda: poly([(14, C), (586, C), (300, 215)]), '▶': lambda: poly([(54, 72), (54, 644), (549, 358)]), '◀': lambda: poly([(546, 72), (51, 358), (546, 644)]), '●': disk, '◌': ghost, '○': lambda: penned(lambda: around(15, 585, 79, 635, k=.5523, rx=290, ry=290), mix(64, 82)),
     '△': lambda: penned(lambda: triangle([(63, 130), (300, 540), (537, 130)]), mix(64, 82)), '▽': lambda: penned(lambda: triangle([(63, 588), (537, 588), (300, 178)]), mix(64, 82)), '▷': lambda: penned(lambda: triangle([(80, 121), (80, 595), (490, 358)]), mix(64, 82)), '◁': lambda: penned(lambda: triangle([(520, 121), (110, 358), (520, 595)]), mix(64, 82)), '◊': lambda: triangle([(118 - 8 * q, 322), (300, 592), (482 + 8 * q, 322), (300, 52)]),
     }
-    out['Đ'] = out['Ð']
-    out |= {c: (lambda c=c: cells(c, s, box, run, poly, penned, mix)) for c in map(chr, range(0x2500, 0x25a0))}
+    out['Đ'] = out['Ð']; out |= needs(SimpleNamespace(**locals(), ELBOW=ELBOW))
+    out |= {a: lambda b=b, d=d: stressed(b, d) for a, b, d in zip('ΆΈΉΊΌΎΏ', 'AEHIOYΩ', (0, 74, 100, 72, 92, 84, 92))} | {'ΐ': lambda: (old['ι'](), both_marks(spots['ι'])), 'ΰ': lambda: (old['υ'](), both_marks(m)), '΅': lambda: both_marks(m)}
+    out |= {c: (lambda c=c: cells(c, s, box, run, poly, penned, mix)) for c in map(chr, range(0x2500, 0x25a0))} | terminal(s.put, q, s.dot)
     for code in characters():
         ch = chr(code); parts = normalize('NFD', ch)
         if len(parts) == 2 and ch not in out and code not in EMPTY: out[ch] = lambda a=parts[0], b=parts[1]: marked(a, b)
+    out |= {c: (lambda f=f: f(-300)) for c, f in (MARKS | {'\u0326': under, '\u0327': tail, '\u0328': hook}).items()}
     return out
 
 def cells(ch, s, box, run, poly, penned, mix):

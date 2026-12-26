@@ -7,14 +7,19 @@ from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 from build import HERE, letters
-from rules import DOWN, SHAPES, STYLES, SYMBOLS, UP
+from rules import DOWN, HANG, SHAPES, STYLES, SYMBOLS, UP
 from interface.build import letters as interface
 from interface.rules import WEIGHTS
-from mono.laws import broken
-from mono.rules import EMPTY, LINE, SPARE, WEIGHTS as CODE, WIDE, characters
+from mono.laws import broken, leaning
+from mono.japanese import CELL, signs as eastern, width
+from mono.laws_japanese import broken as astray, sound as true
+from mono.shaped import accents
+from mono.world import SAME, STRESSED, script
+from mono.rules import EMPTY, LINE, TERMINAL, LOOSE, NEEDS, RANGES, WORLD, SPARE, WEIGHTS as CODE, WIDE, characters
 
-ALIKE = {'ヘへ', 'ベべ', 'ペぺ', '＠@', 'lI', 'ĐÐ', '‚,', 'ȚŢ', 'țţ', 'ŢȚ', 'ţț'}
-STEPS = {'Medium': 'ĄĮį', 'Edge': '球静段流濃致校野貧賃貿健傾兵興茨蚕造選銭鮮', 'Retro': 'め部布', 'Neon': '近貿'}
+ALIKE = {'ヘへ', 'ベべ', 'ペぺ', '＠@', 'lI', 'ĐÐ', '‚,', 'ȚŢ', 'țţ', 'ŢȚ', 'ţț', '\ue0bf\ue0b9', '\ue0bd\ue0bb'}
+SOLID = 0xe0a2, *range(0xe0b0, 0xe0c0, 2)
+STEPS = {'Medium': 'ĄĮį', 'Edge': '球静段流濃致校野貧賃貿健傾兵興茨蚕造選銭鮮', 'Retro': 'め部布', 'Neon': '近貿', 'Mono': '毀', 'Mono-Medium': '殿贈錯'}
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent
 signs = {ord(c) for c in letters()}; wide, bad = signs | {0xffe5} | {c + 0xfee0 for c in signs if 0x21 <= c <= 0x7e}, []
 even = {ord(c) for c in interface()} | {ord(c) for c in SHAPES + SYMBOLS}
@@ -51,12 +56,13 @@ def face(task):
         spots = [p for _, points in pen.value for p in points if p]
         if not spots: bad.append(f'{path.name}: empty {ch}'); continue
         xs, ys = [x for x, _ in spots], [y for _, y in spots]
-        if min(ys) < low or max(ys) > high or min(xs) < -215 or max(xs) > full + 140: bad.append(f'{path.name}: outside {ch} {min(xs)} {max(xs) - full} {min(ys)} {max(ys)}')
+        if min(ys) < line[6] or max(ys) > line[5]: bad.append(f'{path.name}: Windows would cut {ch}, {min(ys)} {max(ys)}')
+        if min(ys) < low or max(ys) > high or min(xs) < (-560 if code in LOOSE else -215) or max(xs) > full + 140: bad.append(f'{path.name}: outside {ch} {min(xs)} {max(xs) - full} {min(ys)} {max(ys)}')
         widths[ch] = full
         runs = list(rings(pen)); runs = outer(runs) if 'Neon' in path.name else runs; off = max(map(step, runs), default=0)
         if off >= 2 and not any(k in path.stem and ch in who for k, who in STEPS.items()): bad.append(f'{path.name}: a step of {off:.0f} in {ch}')
         key = hashlib.sha1(repr((pen.value, full)).encode()).hexdigest()
-        if key in seen and ch + seen[key] not in ALIKE and 'Shadow' not in path.name: bad.append(f'{path.name}: {ch} is drawn like {seen[key]}')
+        if key in seen and ch + seen[key] not in ALIKE and SAME.get(ch, ch) != SAME.get(seen[key], seen[key]) and 'Shadow' not in path.name: bad.append(f'{path.name}: {ch} is drawn like {seen[key]}')
         seen[key] = ch
     return bad, widths, kerning
 
@@ -67,10 +73,10 @@ def family(pool, fonts, wanted, count, line, low=-240, high=900):
 def joined(fonts, looks):
     widths, kerning = {}, set()
     for path, (faults, wide, kern) in zip(fonts, looks.get()):
-        bad.extend(faults); kerning.add(kern); bad.extend(f'{path.name}: width {c}' for c, w in wide.items() if widths.setdefault(c, w) != w)
-    if len(kerning) > 1: bad.append('kerning differs')
+        bad.extend(faults); kerning.add(('Italic' in path.name, kern)); bad.extend(f'{path.name}: width {c}' for c, w in wide.items() if widths.setdefault(c, w) != w)
+    if len(kerning) > len({slant for slant, _ in kerning}): bad.append('kerning differs')
 
-HOOKS = '233569CCGSSJ?acce¢¢€€£§§æœç∂₴₴ℇℇ²³³½¾¾ª¿'
+HOOKS = 'ЗЗззЭЭээЄЄєєεες233569CCGSSJ?acce¢¢€€£§§æœç∂₴₴ℇℇ²³³½¾¾ª¿'
 
 def bends(pen):
     for name, points in pen.value:
@@ -94,40 +100,52 @@ def ends(ring):
         if not any(u) or not any(v) or u[0] * v[0] + u[1] * v[1] <= 0: continue
         t = u[0] / hypot(*u) + v[0] / hypot(*v), u[1] / hypot(*u) + v[1] / hypot(*v); yield degrees(atan2(abs(d[1]), abs(d[0]))), degrees(asin(min(1, abs(t[0] * d[1] - t[1] * d[0]) / hypot(*t) / far)))
 
-def kink(ring):
+def kink(ring, wide=25):
     most = 0
     for i, (p, c, q) in enumerate(ring):
         a = ring[i - 1]
         if not c and not a[1]: continue
         u, v = (p[0] - (a[1] or a[0])[0], p[1] - (a[1] or a[0])[1]), ((c or q)[0] - p[0], (c or q)[1] - p[1])
-        if any(u) and any(v) and 1 < abs(turn := degrees(atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]))) < 25: most = max(most, abs(sin(radians(turn))) * min(hypot(*u), hypot(*v), 60))
+        if any(u) and any(v) and 1 < abs(turn := degrees(atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]))) < wide: most = max(most, abs(sin(radians(turn))) * min(hypot(*u), hypot(*v), 60))
     return most
 
 def curved(path):
     bad = []; font = TTFont(path); shapes, names = font.getGlyphSet(), font.getBestCmap()
     for code in names:
         pen = DecomposingRecordingPen(shapes); shapes[names[code]].draw(pen); runs = list(bends(pen))
-        if (off := max(map(kink, runs), default=0)) >= 3 and chr(code) not in 'gĝğġģ': bad.append(f'{path.name}: a bend of {off:.1f} in {chr(code)}')
-        if chr(code) not in HOOKS: continue
+        if (off := max((kink(r, 7 if code in east else 25) for r in runs), default=0)) >= 3 and chr(code) not in 'gĝğġģ': bad.append(f'{path.name}: a bend of {off:.1f} in {chr(code)}')
+        if chr(code) not in HOOKS or 'Italic' in path.name and chr(code) in 'aªᵃа': continue
         level = [square for ring in runs for cut, square in ends(ring) if cut < 1]
         if len(level) < HOOKS.count(chr(code)): bad.append(f'{path.name}: an end missing or not level in {chr(code)}, {len(level)}')
-    if {w for w, _ in font['hmtx'].metrics.values()} != {WIDE} or set(font.getBestCmap()) != set(characters()): bad.append(f'{path.name}: not {WIDE} wide or other letters')
-    return bad
+    bad += [f'{path.name}: {a} is a copy of {b}, not a reference' for a, b in SAME.items() if not font['glyf'][names[ord(a)]].isComposite() or font['glyf'][names[ord(a)]].components[0].glyphName != names[ord(b)]]
+    if any(font['hmtx'][n][0] != (0 if c in LOOSE else CELL if c == 0x3000 else width(chr(c)) if c in east else WIDE) for c, n in names.items()) or set(names) != set(characters()) | east | {0x3000}: bad.append(f'{path.name}: another width or other letters')
+    return bad + accents(path)
 
 def ink(path):
     font = TTFont(path); shapes, out = font.getGlyphSet(), {}
     for code, name in font.getBestCmap().items(): pen = AreaPen(shapes); shapes[name].draw(pen); out[code] = abs(pen.value)
     return out
 
-line = UP, -DOWN, 0, UP, -DOWN, UP, -DOWN; fonts = sorted((root / 'fonts/ttf').glob('*.ttf')); code = {c for c in characters() if c not in EMPTY}
+line = UP, -DOWN, 0, UP, -DOWN, UP, -HANG; fonts = sorted((root / 'fonts/ttf').glob('*.ttf')); code = {c for c in characters() if c not in EMPTY}; east = {ord(c) for c in eastern()}
 mono = [p for p in fonts if p.name.startswith('GothicWebMono-')]; web = [p for p in fonts if p.name.startswith('GothicWeb-')]
 with Pool() as pool:
-    sound = pool.map_async(opened, sorted(files, key=lambda p: -p.stat().st_size), 1); laws = pool.apply_async(broken)
-    looks = [family(pool, [p for p in fonts if p not in mono and p not in web], wide, len(STYLES), line), family(pool, web, even, len(WEIGHTS), line), family(pool, mono, code, len(CODE), (*LINE, 0, *LINE, SPARE[0], -SPARE[1]), -345, 966)]
-    curves = pool.map_async(curved, mono, 1); weights = pool.map_async(ink, [root / f'fonts/ttf/GothicWebMono-{look}.ttf' for look in ('Light', 'SemiBold')], 1)
+    sound = pool.map_async(opened, sorted(files, key=lambda p: -p.stat().st_size), 1); laws = [pool.apply_async(f) for f in (broken, leaning, astray)]; strokes = pool.map_async(true, list(dict.fromkeys(eastern())), 24)
+    looks = [family(pool, [p for p in fonts if p not in mono and p not in web], wide, len(STYLES), line), family(pool, web, even, len(WEIGHTS), line), family(pool, mono, code | east, 2 * len(CODE), (*LINE, 0, *LINE, SPARE[0], -SPARE[1]), -345, 966)]
+    curves = pool.map_async(curved, mono, 1); weights = pool.map_async(ink, [root / f'fonts/ttf/GothicWebMono-{look}.ttf' for look in ('Light', 'SemiBold', 'LightItalic', 'SemiBoldItalic')], 1)
     for look in looks: joined(*look)
-    for part in (*sound.get(), *curves.get(), laws.get()): bad += part
-    light, heavy = weights.get()
-for code, much in light.items():
-    if much and heavy[code] < 1.195 * much and not 0x2580 <= code < 0x25a0 and chr(code) not in '▲▶▼◀●§': bad.append(f'Mono: {chr(code)} is hardly bolder in SemiBold, {heavy[code] / much:.2f}')
-print(len(files), 'files,', len(wide), 'letters,', len(characters()), 'in Mono'); print('\n'.join(bad) or 'all good'); sys.exit(bool(bad))
+    for part in (*sound.get(), *curves.get(), *strokes.get(), *(l.get() for l in laws)): bad += part
+    light, heavy, *slanted = weights.get()
+for code, much, heavy in [(c, much, b) for a, b in ((light, heavy), slanted) for c, much in a.items()]:
+    if much and heavy[code] < 1.195 * much and not 0x2580 <= code < 0x25a0 and code not in SOLID and chr(code) not in '▲▶▼◀●■▪◆§【】〓': bad.append(f'Mono: {chr(code)} is hardly bolder in SemiBold, {heavy[code] / much:.2f}')
+for name, signs in {name: {c for c in characters() if script(c) == name} for name in ('cyrillic', 'greek', 'terminal', 'all')}.items():
+    for look in ('-Light', '-Regular', '-Medium', '-SemiBold', '-LightItalic', '-Italic', '-MediumItalic', '-SemiBoldItalic') if name != 'terminal' else ():
+        piece = f'GothicWebMono{look}{"" if name == "all" else "-" + name}.woff2'
+        if set(TTFont(root / 'fonts/webfonts' / piece).getBestCmap()) != signs: bad.append(f'{piece}: holds other letters')
+    for look in ('', 'Italic') if name != 'all' else ():
+        if set(TTFont(root / f'fonts/webfonts/GothicWebMono{look}-{name}.woff2').getBestCmap()) != signs: bad.append(f'Mono{look}: the part {name} holds other letters')
+for look in ('', 'Italic'):
+    parts = {name: set(TTFont(root / f'fonts/webfonts/GothicWebMono{look}-{name}.woff2').getBestCmap()) for name in ('all', 'signs', 'accents')}
+    if parts['all'] != set(characters((RANGES,))) or parts['signs'] | parts['accents'] < set(characters((NEEDS,))): bad.append('Mono: a web part holds other letters')
+pieces = [set(TTFont(root / f'fonts/webfonts/GothicWebMono-{name}.woff2').getBestCmap()) for name in ('kana', *(f'kanji-{n}' for n in range(1, 8)))]
+if sum(map(len, pieces)) != len(set().union(*pieces)) or set().union(*pieces) != east | {0x3000}: bad.append('Mono: the Japanese parts overlap or miss letters')
+print(len(files), 'files,', len(wide), 'letters,', len(characters()) + len(east) + 1, 'in Mono'); print('\n'.join(bad) or 'all good'); sys.exit(bool(bad))

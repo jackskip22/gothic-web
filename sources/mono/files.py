@@ -24,7 +24,7 @@ def outline(rings, size, slack=.6):
 def otf(ttf, drawn, stops, at, to, k=1):
     font = TTFont(ttf, recalcTimestamp=False); names = font.getBestCmap(); made = {}; shapes = font.getGlyphSet()
     for name in font.getGlyphOrder():
-        pen = T2CharStringPen(font['hmtx'][name][0], None); ch = next((chr(c) for c, n in names.items() if n == name and chr(c) in drawn), None)
+        pen = T2CharStringPen(font['hmtx'][name][0], None); ch = name if name in drawn else next((chr(c) for c, n in names.items() if n == name and chr(c) in drawn), None)
         if ch:
             flat = Shape(); shapes[name].draw(flat.getPen(glyphSet=shapes)); path = outline(between(drawn[ch], stops, at), abs(flat.area), .6 if k == 1 else .9)
             if path is None: raise ValueError(f'{ttf}: {ch}')
@@ -39,10 +39,11 @@ def otf(ttf, drawn, stops, at, to, k=1):
     for name in font.getGlyphOrder(): box = made[name].calcBounds(None); font['hmtx'][name] = font['hmtx'][name][0], round(box[0]) if box else 0
     font.save(to)
 
-def cut(font, to, signs=None):
-    options = subset.Options(); options.flavor = 'woff2'; options.layout_features = ['*']; options.notdef_outline = True; options.name_IDs = ['*']; options.recalc_timestamp = False
+ACCENTS = 'ccmp', 'mark', 'mkmk'
+def cut(font, to, signs=None, features=('kern',)):
+    options = subset.Options(); options.flavor = 'woff2'; options.layout_features = list(features); options.notdef_outline = True; options.name_IDs = ['*']; options.recalc_timestamp = False
     if signs is None: font.flavor = 'woff2'; font.save(to); return
-    tool = subset.Subsetter(options); tool.populate(unicodes=signs); tool.subset(font); font.flavor = 'woff2'; font.save(to)
+    'GDEF' in font and features == ('kern',) and setattr(font['GDEF'].table, 'GlyphClassDef', None); tool = subset.Subsetter(options); tool.populate(unicodes=signs); tool.subset(font); font.flavor = 'woff2'; font.save(to)
 
 def ranges(signs):
     out = []; signs = sorted(signs)

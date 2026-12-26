@@ -1,7 +1,10 @@
 import math
 from types import SimpleNamespace
+from .italic import FORMS, leans
+from .lean import leaned
 from .more import more
 from .strokes import ELBOW, LIFT, TALL, strokes
+from .world import SAME
 
 X, C, A, D, O = (530, 710, 722, -188, 12)
 Q = 0.62
@@ -44,6 +47,7 @@ class Pen:
     def __init__(s, w, plain=False, own=None):
         q = s.q = (w - 400) / 300
         s.plain = plain
+        s.fine = 1
         s.more = MORE
         s.V, s.B = stroke(q)
         if own:
@@ -215,9 +219,9 @@ class Pen:
                 v = [3 * ((1 - t) ** 2 * (P[1][i] - P[0][i]) + 2 * t * (1 - t) * (P[2][i] - P[1][i]) + t * t * (P[3][i] - P[2][i])) for i in (0, 1)]
                 m = math.hypot(*v)
                 return side(q, (v[0] / m, v[1] / m), sd)
-            for row, sd in ((L, 1), (Rr, -1)):
+            for row, sd, lo, hi in ((row, sd, k / s.fine, (k + 1) / s.fine) for row, sd in ((L, 1), (Rr, -1)) for k in range(s.fine)):
                 e = 0.001
-                o0, o1, g0, g1 = (at(0, sd), at(1, sd), at(e, sd), at(1 - e, sd))
+                o0, o1, g0, g1 = (at(lo, sd), at(hi, sd), at(lo + e, sd), at(hi - e, sd))
                 t0 = (g0[0] - o0[0], g0[1] - o0[1])
                 t1 = (g1[0] - o1[0], g1[1] - o1[1])
                 m0, m1 = (math.hypot(*t0), math.hypot(*t1))
@@ -228,7 +232,7 @@ class Pen:
                     a11 = a12 = a22 = b1 = b2 = 0
                     for i in range(1, 12):
                         t = i / 12
-                        q = at(t, sd)
+                        q = at(lo + (hi - lo) * t, sd)
                         w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3)
                         e1 = (t0[0] * w[1], t0[1] * w[1])
                         e2 = (t1[0] * w[2], t1[1] * w[2])
@@ -404,7 +408,7 @@ def _swiss():
             for u in (1, -1):
                 y = lambda a: 320 + (a - 320) * u
                 k = lambda a: g(a) * u
-                s.run([(x(490), y(780 - h), k(180)), (x(z(280, 284) + z(*ELBOW)), y(780 - h), k(180)), (x(z(280, 284)), y(780 - h - z(*ELBOW)), k(-90)), (x(z(280, 284)), y(z(476, 464)), k(-90)), (x(z(150, 144)), y(320), k(180)), (x(z(110, 104)), y(320), k(180))], f=0.96)
+                s.run([(x(504), y(780 - h), k(180)), (x(300 + z(84, 90)), y(780 - h), k(180)), (x(300), y(780 - h - z(84, 90)), k(-90)), (x(300), y(z(440, 434)), k(-90)), (x(z(180, 176)), y(320), k(180)), (x(z(56, 52)), y(320), k(180))], f=0.96)
         return f
     G['{'] = brace(1)
     G['}'] = brace(-1)
@@ -533,7 +537,8 @@ def _swiss():
     return (G, track)
 SWISS, track = _swiss()
 
-def draw(c, w, plain=False, own=None):
+def draw(c, w, plain=False, own=None, italic=False, straight=False):
+    c = SAME.get(c, c)
     s = Pen(w, plain, own)
     s.take(c)
     V, B = (s.V, s.B)
@@ -574,6 +579,11 @@ def draw(c, w, plain=False, own=None):
         SWISS[c](s, q)
         s.V, s.B, s.P = (keep[0], keep[1], keep[2] + s.P)
     e |= {c: lambda c=c: swiss(c) for c in SWISS}
-    e |= more(SimpleNamespace(**locals()), w, draw, track)
+    drawn = draw
+    if italic:
+        z = lambda a, b: a + (b - a) * q
+        e |= {k: lambda f=f: f(s, z) for k, f in FORMS.items()}
+        drawn = lambda *a: draw(*a, italic=True, straight=True)
+    e |= more(SimpleNamespace(**locals()), w, drawn, track)
     e[c]()
-    return s.P
+    return leaned(s.P, V, B) if italic and not straight and leans(c) else s.P

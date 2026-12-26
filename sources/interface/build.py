@@ -19,7 +19,7 @@ from make import glyph as traced, named, sliced, sound, titled
 from rules import PICTURES, SHAPES, VERSION
 from styles import swollen
 from .pen import draw, kind, nib
-from .rules import BESIDE, CAPITAL, CLEAR, CLOSE, DOWN, EM, ENGLISH, EVEN, FACE, FAMILY, FAT, FEW, FOOT, FULLER, GRID, LEAN, LEAST, NEAR, ONE, PEN, SHARE, SIDE, SLANT, SMALL, SPACE, SPEECH, SPREAD, TALL, THIN, TOUCH, TWO, UP, WEIGHTS, WORD, between
+from .rules import BESIDE, CAPITAL, CLEAR, CLOSE, DOWN, HANG, EM, ENGLISH, EVEN, FACE, FAMILY, FAT, FEW, FOOT, FULLER, GRID, LEAN, LEAST, NEAR, ONE, PEN, SHARE, SIDE, SLANT, SMALL, SPACE, SPEECH, SPREAD, TALL, THIN, TOUCH, TWO, UP, WEIGHTS, WORD, between
 
 HERE = Path(__file__).parent
 PLAIN = FAMILY.replace(' ', '')
@@ -240,7 +240,7 @@ def master(found, drawn, weight):
     for g in glyphs.values(): g.recalcBounds(fb.font['glyf'])
     fb.setupHorizontalMetrics({n: (widths[n], g.xMin if g.numberOfContours else 0) for n, g in glyphs.items()})
     fb.setupHorizontalHeader(ascent=UP, descent=-DOWN); titled(fb, FAMILY, WEIGHTS[weight])
-    fb.setupOS2(version=4, sTypoAscender=UP, sTypoDescender=-DOWN, sTypoLineGap=0, usWinAscent=UP, usWinDescent=DOWN, usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=CAPITAL, fsSelection=0xC0)
+    fb.setupOS2(version=4, sTypoAscender=UP, sTypoDescender=-DOWN, sTypoLineGap=0, usWinAscent=UP, usWinDescent=HANG, usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=CAPITAL, fsSelection=0xC0)
     fb.setupPost(italicAngle=0); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
     return fb.font
 
