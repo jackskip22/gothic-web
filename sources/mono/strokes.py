@@ -1,5 +1,5 @@
 from math import atan2, cos, degrees, hypot, radians, sin, tan
-from .flow import flow, solve
+from .flow import flow, places, solve
 
 CAP, LOW, DEEP, OVER, MID, WAIST, HIP, AXIS = 710, 530, -164, 6, 300, 370, 320, 300
 TALL = 737
@@ -249,13 +249,14 @@ def strokes(track):
     def a_(s, z, c):
         right, k, nodes = curl(s, z); v = s.V / 2; line = flow(s, [(None if x is None else k - x, y, 180 - a) for x, y, a in nodes[:5]] + [(None, s.B / 2, 0), (right - v, z(206, 214), 90)], (1, 0)); s.box(right - s.V, 0, right, line[2]['a'][1])
 
-    def nape(s, z, rise=0, f=1): return [(452, 396 + rise, FALL), (None, LOW + OVER + rise - s.B * f / 2, 180), (z(114, 82) + s.V * f / 2, None, -90)]
     @on('s')
     def s_(s, z, c): flow(s, curl(s, z)[2], (1, 1))
     @on('§')
     def section(s, z, c):
-        f = 1; n = len(s.P); flow(s, [*nape(s, z, HIGH_ - LOW - OVER, f), (MID, 443, None), (z(516, 532) - s.V * f / 2, None, -90), (z(362, 366), z(177, 175), -154)], (1, 0), f)
-        s.P += [[[(600 - x, 640 - y) for x, y in k] for k in p] for p in s.P[n:]]
+        n = len(s.P); tall, mid, a = 393.5, 332.5, 31.7; line = lambda x: (x, 121 - x * tan(radians(a)), -a)
+        way = [(z(139, 145), 241, 90), (0, tall - s.B / 2, 180), (-z(137, 143), 270, -90), line(-30), line(70), (z(175, 180), -47, -90)]
+        end = places(solve([(x, y, radians(d)) for x, y, d in way])[2], 101)[0][72]
+        flow(s, [(MID + x, mid + y, d) for x, y, d in way] + [(MID - end.real, mid - end.imag, -149)], (1, 0)); s.P += [[[(600 - x, 2 * mid - y) for x, y in e] for e in p] for p in s.P[n:]]
     def swapped(n): return [(None if x is None else 600 - x, y, 180 - a) for x, y, a in n]
     @on('S$')
     def S_(s, z, c):

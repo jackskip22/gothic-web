@@ -1,4 +1,4 @@
-FAMILY, VERSION = 'Gothic Web', '1.200'
+FAMILY, VERSION = 'Gothic Web', '1.201'
 STYLES = 'Edge', 'Blade', 'Shadow', 'Neon', 'Retro'
 NAMES = {s: (f'{FAMILY} {s}', 'Regular', 400) for s in STYLES}
 SHAPES = '★♥◆◇■□▲▼●○'
