@@ -191,7 +191,7 @@ def strokes(track):
     @on('t')
     def t_(s, z, c): x, e = 292, z(*ELBOW); s.run([(x, TALL, -90), (x, s.B / 2 + e, -90), (x + e, s.B / 2, 0), (z(536, 544), s.B / 2, 0)]); cross(s, x)
     @on('l')
-    def l_(s, z, c): x, e = z(286, 288), z(*ELBOW); s.box(z(84, 72), TALL - s.B, x, TALL); s.run([(x, TALL, -90), (x, s.B / 2 + e, -90), (x + e, s.B / 2, 0), (z(536, 544), s.B / 2, 0)])
+    def l_(s, z, c): x, e = z(286, 288), z(*ELBOW); s.box(x - s.V / 2 - z(137, 126), TALL - s.B, x, TALL); s.run([(x, TALL, -90), (x, s.B / 2 + e, -90), (x + e, s.B / 2, 0), (z(536, 544), s.B / 2, 0)])
 
     @on('/\\')
     def slash(s, z, c): d = (HEAD - FOOT) * TILT / 2 * (1 if c == '/' else -1); s.slant(MID - d, FOOT, MID + d, HEAD)

@@ -345,7 +345,7 @@ def _swiss():
         z, V, B, v, T, b = tools(s, q)
         x = z(326, 328)
         bar(s, z(66, 56), z(540, 552), B / 2)
-        bar(s, z(84, 72), x + v, X - B / 2)
+        bar(s, x - v - z(137, 126), x + v, X - B / 2)
         s.box(x - v, 0, x + v, X)
         dot(s, x, X + LIFT + z(60, 40) + s.V * 0.5 + 36)
 
@@ -353,7 +353,7 @@ def _swiss():
     def j_(s, q):
         z, V, B, v, T, b = tools(s, q)
         x = z(390, 394)
-        bar(s, z(108, 94), x + v, X - B / 2)
+        bar(s, x - v - z(137, 126), x + v, X - B / 2)
         e, y = z(*ELBOW), D + O + B / 2; s.run([(x, X, -90), (x, y + e, -90), (x - e, y, 180), (z(102, 90), y, 180)])
         dot(s, x, X + LIFT + z(60, 40) + s.V * 0.5 + 36)
 
