@@ -2,6 +2,7 @@ FAMILY = 'Gothic Web'
 EM = 1000
 UP, DOWN, HANG = 880, 120, 210
 WEIGHTS = {300: 'Light', 400: 'Regular', 500: 'Medium', 700: 'Bold', 900: 'Black'}
+INSTANCES = WEIGHTS | {600: 'SemiBold', 800: 'ExtraBold'}
 LEAN = .0699
 FAT = 500
 

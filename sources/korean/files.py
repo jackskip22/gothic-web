@@ -4,7 +4,7 @@ from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib import TTFont
-from make import spans
+from make import based, spans
 from . import build, strokes
 from .font import cut, extended, slices, small
 from .looks import FAMILIES, WEIGHTS
@@ -29,12 +29,13 @@ def lettered(otf, ttf):
     for n in more: old['hmtx'][n] = new['hmtx'][n][0], round(made[n].calcBounds(None)[0])
     for table in old['cmap'].tables:
         if table.isUnicode(): table.cmap = table.cmap | {c: n for c, n in new.getBestCmap().items() if n in more}
+    old['BASE'] = new['BASE']
     for tag in ('ulCodePageRange1', 'ulUnicodeRange2'): setattr(old['OS/2'], tag, getattr(new['OS/2'], tag))
     old.save(otf)
 
 
 def one(job):
-    path, family = job; font = TTFont(path, recalcTimestamp=False); extended(font, family, MADE[family], None if 'fvar' in font else WEIGHTS[path.stem.split('-')[1].removesuffix('Italic') or 'Regular'], **AXES[family]); whole = 'variable' in path.parts or family not in ('GothicWeb', 'GothicWebMono'); font.save(path); out = None
+    path, family = job; font = TTFont(path, recalcTimestamp=False); extended(font, family, MADE[family], None if 'fvar' in font else WEIGHTS[path.stem.split('-')[1].removesuffix('Italic') or 'Regular'], **AXES[family]); based(font); whole = 'variable' in path.parts or family not in ('GothicWeb', 'GothicWebMono'); font.save(path); out = None
     if whole and 'Italic' not in path.stem: data = BytesIO(); small(TTFont(path, recalcTimestamp=False), [ord(c) for s in slices().values() for c in s]).save(data); out = family, data.getvalue()
     if (otf := path.parents[1] / 'otf' / f'{path.stem}.otf').exists(): lettered(otf, path)
     return out

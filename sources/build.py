@@ -8,12 +8,12 @@ from shapely.ops import unary_union
 from accents import TITLE_KIT, extra
 from kern import kerned, written
 from level import even
-from make import glyph, named, sliced, sound, titled
+from make import anchors, glyph, named, overlaps, pages, sliced, sound, stat, titled, unhinted
 from pen import draw, sort
-from rules import AIR, DOWN, DRAWN, EM, FULLWIDTH, HANG, INWARD, KANA, KANJI, KEEP, LATIN, LEAN, LEG, MARK, MEANT, NAMES, PICTURES, SHAPES, SHEET, SIGNS, SMALL, SPEECH, STYLES, SYMBOLS, UP, VERSION
+from rules import AIR, DOWN, DRAWN, EM, FULLWIDTH, HANG, INWARD, KANA, KANJI, KEEP, LATIN, LEAN, LEG, MARK, MEANT, NAMES, PICTURES, ROUND, SHAPES, SHEET, SIGNS, SMALL, SPEECH, STYLES, SYMBOLS, UP, VERSION
 from interface.build import main as interface, speech
 from korean.files import main as korean
-from mono.build import main as mono
+from mono.build import main as mono, pointed
 from styles import Letter
 from weigh import fine, split, weigh
 
@@ -111,13 +111,13 @@ def letters():
         x, low, r, high = e['box']; step = INWARD.get(ch, rule.get('inward', 0))
         found[ch] = e['width'], fat(e), draw(e['lines'], (x + step, low, r - step, high), hair, e['sharp']), rule['high'], rule['tall']
     with ProcessPoolExecutor() as pool: found = dict(zip(found, pool.map(levelled, found.values(), chunksize=16)))
-    texts = list(rows(DRAWN)); plain = [(c, r) for c, r in texts if 'A' <= c <= 'Z' or 'a' <= c <= 'z']
+    texts = list(rows(DRAWN)); plain = [(c, r) for c, r in texts if 'A' <= c <= 'Z' or 'a' <= c <= 'z' or c == ',']
     for ch, row in [*texts, *extra(plain, TITLE_KIT), *((ch, row) for ch, row in rows(PICTURES) if ch in SHAPES + SYMBOLS)]:
         size, *looks = row.split(' | '); picture = ch in SHAPES + SYMBOLS; rule = KANA if picture or '\u3000' <= ch < '\u4e00' else LATIN if ch < '\u3000' else KANJI
-        k = rule['tall'] / rule['base']; wide = float(size) * k; side = AIR if ch < '\u2000' and ch.isupper() else rule['side']; middle = (rule['low'] + rule['high']) / 2
+        k = rule['tall'] / rule['base']; wide = float(size) * k; side = 0 if '\u0300' <= ch < '\u0370' else AIR if ch < '\u2000' and ch.isupper() else rule['side']; middle = (rule['low'] + rule['high']) / 2
         spot = lambda p: (side + p[0] * k + LEAN * (rule['high'] - p[1] * k - middle), rule['high'] - p[1] * k)
         a, thin = [[(q[0], s) for q in look.split('; ') for s in sound([spot(tuple(map(float, p.split(',')))) for p in q[2:].split()])] for look in looks]
-        found[ch] = round(wide) + 2 * side, Letter(a, thin, rule['high'], rule['tall']); found[ch][1].picture = picture
+        found[ch] = round(wide) + 2 * side, Letter(a, thin, rule['high'], rule['tall']); found[ch][1].picture = ROUND.get(ch, picture)
     return found
 
 def moved(letter, by):
@@ -127,24 +127,24 @@ def moved(letter, by):
 def shaped(job):
     style, letter = job; shape = getattr(letter, style.lower())(); base = letter.thin if style == 'Blade' else letter.fat
     gone = [1 for kind, q in base if (kind == 'p' or style not in ('Retro', 'Shadow', 'Edge')) and shape.buffer(24 if style == 'Neon' else 2).intersection(Polygon(q)).area < (.2 if style == 'Neon' else .72) * Polygon(q).area]
-    return glyph(shape), len(gone)
+    return glyph(shape, letter.picture not in (True, False)), len(gone)
 
 def font(style, found, pairs, pool):
     family, look, weight = NAMES[style]; plain = family.replace(' ', '')
-    names = {ord(c): named(c) for c in found} | {0x20: 'space', 0x3000: 'uni3000'}
-    fb = FontBuilder(EM, isTTF=True); fb.setupGlyphOrder(['.notdef', *names.values()]); fb.setupCharacterMap(names)
-    glyphs = {'.notdef': glyph(Polygon([(40, 0), (40, 700), (560, 700), (560, 0)], [[(90, 50), (510, 50), (510, 650), (90, 650)]])), 'space': glyph(Polygon()), 'uni3000': glyph(Polygon())}
-    made = dict(zip(found, pool.map(shaped, ((style, l) for _, l in found.values()), chunksize=8))); glyphs |= {names[ord(c)]: g for c, (g, _) in made.items()}
+    names = {ord(c): named(c) for c in found} | {0x20: 'space', 0xa0: 'uni00A0', 0x3000: 'uni3000'}
+    tabular = {f'{named(c)}.tnum': c for c in '0123456789'}; fb = FontBuilder(EM, isTTF=True); fb.setupGlyphOrder(['.notdef', *names.values(), *tabular]); fb.setupCharacterMap(names)
+    glyphs = {'.notdef': glyph(Polygon([(40, 0), (40, 700), (560, 700), (560, 0)], [[(90, 50), (510, 50), (510, 650), (90, 650)]])), 'space': glyph(Polygon()), 'uni00A0': glyph(Polygon()), 'uni3000': glyph(Polygon())}
+    made = dict(zip(found, pool.map(shaped, ((style, l) for _, l in found.values()), chunksize=8))); glyphs |= {names[ord(c)]: g for c, (g, _) in made.items()}; glyphs |= {n: pointed(named(c), 4) for n, c in tabular.items()}
     if any(n for c, (_, n) in made.items() if c not in MEANT): print(style, 'loses strokes in', ''.join(c for c, (_, n) in made.items() if n and c not in MEANT))
-    widths = {'.notdef': 600, 'space': 330, 'uni3000': FULLWIDTH} | {names[ord(c)]: w for c, (w, _) in found.items()}
+    widths = {'.notdef': 600, 'space': 330, 'uni00A0': 330, 'uni3000': FULLWIDTH} | {names[ord(c)]: w for c, (w, _) in found.items()} | {n: found[c][0] for n, c in tabular.items()}
     fb.setupGlyf(glyphs)
     for g in glyphs.values(): g.recalcBounds(fb.font['glyf'])
     fb.setupHorizontalMetrics({n: (widths[n], g.xMin if g.numberOfContours else 0) for n, g in glyphs.items()}); fb.setupHorizontalHeader(ascent=UP, descent=-DOWN)
     titled(fb, family, look)
     fb.setupOS2(version=4, sTypoAscender=UP, sTypoDescender=-DOWN, sTypoLineGap=0, usWinAscent=UP, usWinDescent=HANG, usWeightClass=weight, fsType=0, sxHeight=round(LATIN['high'] * .586), sCapHeight=LATIN['high'], fsSelection=0xC0)
-    fb.setupPost(italicAngle=0); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
-    fb.addOpenTypeFeatures('languagesystem DFLT dflt; languagesystem latn dflt; feature kern {' + written(pairs, found, named) + '} kern;')
-    return fb.font, family, plain, look, weight
+    pages(fb.font); unhinted(fb.font); fb.setupPost(italicAngle=0); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
+    boxes = {ord(c): Polygon([p for _, q in l.fat for p in q]).bounds for c, (_, l) in found.items()}
+    anchors(fb.font, written(pairs, found, named), boxes, tabular.values()); stat(fb.font, {weight: look}); overlaps(fb.font); return fb.font, family, plain, look, weight
 
 def main(out):
     out = Path(out); found = letters()

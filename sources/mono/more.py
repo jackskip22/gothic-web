@@ -92,6 +92,8 @@ def more(t, w, draw, track):
     def Ethel(): f = mix(.94, .82); h = .94; x = 336; l, r, b, u = edges(16, x, 0, C, f); lane([(x, u), (l, u), (l, b), (x, b)], f); post(x + V * (h - f) / 2, 0, C, h); [bar(y, x, b, h) for y, b in ((C - B * h / 2, 588), (t.M, 556), (B * h / 2, 588))]
     def sharp():
         l, r, b, u = edges(74, 552, 0, C + O); lane([(l, 0), (l, u), (r - 56, u), (r - 56, 392), (270, 392)]); lane([(270, 392), (r, 392), (r, b), (252, b)])
+    def cap_sharp():
+        l, r, b, u = edges(64, 556, 0, C); lane([(l, 0), (l, u), (r - 60, u), (r - 60, 384), (264, 384)]); lane([(264, 384), (r, 384), (r, b), (236, b)])
     def eth(): around(48, 552, -O, 500); run([(552 - v, 250, 90), (404, 566, 128), (206, C - B / 2 + 6, 158)]); line(196, 556, 470, 676, f=.7)
     def eng(ch, x): x -= V / 2; y = D + B / 2; old[ch](); run([(x, 40, -90), (x, y + 120, -90), (x - 120, y, 180), (x - 210, y, 180)])
     def cent(): moved(old['c'], 0, 90); upright(-4, 130); upright(580, 714)
@@ -174,6 +176,7 @@ def more(t, w, draw, track):
     '▲': lambda: poly([(14, 0), (300, 495), (586, 0)]), '▼': lambda: poly([(14, C), (586, C), (300, 215)]), '▶': lambda: poly([(54, 72), (54, 644), (549, 358)]), '◀': lambda: poly([(546, 72), (51, 358), (546, 644)]), '●': disk, '◌': ghost, '○': lambda: penned(lambda: around(15, 585, 79, 635, k=.5523, rx=290, ry=290), mix(64, 82)),
     '△': lambda: penned(lambda: triangle([(63, 130), (300, 540), (537, 130)]), mix(64, 82)), '▽': lambda: penned(lambda: triangle([(63, 588), (537, 588), (300, 178)]), mix(64, 82)), '▷': lambda: penned(lambda: triangle([(80, 121), (80, 595), (490, 358)]), mix(64, 82)), '◁': lambda: penned(lambda: triangle([(520, 121), (110, 358), (520, 595)]), mix(64, 82)), '◊': lambda: triangle([(118 - 8 * q, 322), (300, 592), (482 + 8 * q, 322), (300, 52)]),
     }
+    out |= {'ẞ': cap_sharp, 'ˆ': lambda: roof(m), 'ˇ': lambda: roof(m, 0, True), '˘': lambda: cup(m), '˙': lambda: dot(m), '˚': lambda: halo(m), '˛': lambda: hook(m), '˜': lambda: wave(m), '˝': lambda: pair(m)}
     out['Đ'] = out['Ð']; out |= needs(SimpleNamespace(**locals(), ELBOW=ELBOW))
     out |= {a: lambda b=b, d=d: stressed(b, d) for a, b, d in zip('ΆΈΉΊΌΎΏ', 'AEHIOYΩ', (0, 74, 100, 72, 92, 84, 92))} | {'ΐ': lambda: (old['ι'](), both_marks(spots['ι'])), 'ΰ': lambda: (old['υ'](), both_marks(m)), '΅': lambda: both_marks(m)}
     out |= {c: (lambda c=c: cells(c, s, box, run, poly, penned, mix)) for c in map(chr, range(0x2500, 0x25a0))} | terminal(s.put, q, s.dot)

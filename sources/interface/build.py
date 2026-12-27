@@ -3,23 +3,22 @@ from math import hypot
 from pathlib import Path
 from fontTools import subset
 from fontTools.designspaceLib import AxisDescriptor, DesignSpaceDocument, RuleDescriptor, SourceDescriptor
-from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates, flagOverlapSimple
 from fontTools.ttLib.tables.ttProgram import Program
-from fontTools.varLib import build as merge, instancer
+from fontTools.varLib import addGSUBFeatureVariations, build as merge, instancer
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from accents import SECOND_KIT, extra
 from kern import kerned, written
 from level import clean, even
-from make import glyph as traced, named, sliced, sound, titled
-from rules import PICTURES, SHAPES, VERSION
-from styles import swollen
+from make import MARKS, anchors, glyph as traced, named, overlaps, pages, sliced, sound, stat, titled, unhinted
+from rules import PICTURES, ROUND, SHAPES, VERSION
+from styles import rounded, swollen
 from .pen import draw, kind, nib
-from .rules import BESIDE, CAPITAL, CLEAR, CLOSE, DOWN, HANG, EM, ENGLISH, EVEN, FACE, FAMILY, FAT, FEW, FOOT, FULLER, GRID, LEAN, LEAST, NEAR, ONE, PEN, SHARE, SIDE, SLANT, SMALL, SPACE, SPEECH, SPREAD, TALL, THIN, TOUCH, TWO, UP, WEIGHTS, WORD, between
+from .rules import BESIDE, CAPITAL, CLEAR, CLOSE, DOWN, HANG, EM, ENGLISH, EVEN, FACE, FAMILY, FAT, FEW, FOOT, FULLER, GRID, INSTANCES, LEAN, LEAST, NEAR, ONE, PEN, SHARE, SIDE, SLANT, SMALL, SPACE, SPEECH, SPREAD, TALL, THIN, TOUCH, TWO, UP, WEIGHTS, WORD, between
 
 HERE = Path(__file__).parent
 PLAIN = FAMILY.replace(' ', '')
@@ -204,7 +203,8 @@ def pictures(chosen):
         size, *looks = rest.split(' | '); by = 1 / 1.28 if ch in SHAPES else 1; size = float(size) * by; side = (EM - size) / 2
         top = min(float(p.split(',')[1]) for look in looks[:2] for q in look.split('; ') for p in q[2:].split()); low = 860 / (860 - top) if top < -5 else 1
         spot = lambda p: (EM / 2 + ((p[0] * by - size / 2) + LEAN * (430 - p[1])) * low, (860 - p[1]) * low - 55)
-        fat, thin = [traced(swollen(swollen(unary_union([Polygon(r) for q in look.split('; ') for r in sound([spot(tuple(map(float, p.split(',')))) for p in q[2:].split()])]), 1, join_style='mitre'), -1, join_style='mitre')) for look in looks[:2]]
+        shapes = [swollen(swollen(unary_union([Polygon(r) for q in look.split('; ') for r in sound([spot(tuple(map(float, p.split(',')))) for p in q[2:].split()])]), 1, join_style='mitre'), -1, join_style='mitre') for look in looks[:2]]
+        fat, thin = [traced(rounded(s, ROUND[ch]), True) if ch in ROUND else traced(s) for s in shapes]
         out[ch] = thin, fat
     return out
 
@@ -228,11 +228,11 @@ def levelled(entry):
     return Drawn(zip(THIN, looks)), (0, *entry[1][1:]), entry[2], (1, 1)
 
 def master(found, drawn, weight):
-    names = {ord(c): named(c) for c in [*found, *drawn]} | {0x20: 'space', 0x3000: 'uni3000'}; fat = [named(c) + '.fat' for c in drawn]
+    names = {ord(c): named(c) for c in [*found, *drawn]} | {0x20: 'space', 0xa0: 'uni00A0', 0x3000: 'uni3000'}; fat = [named(c) + '.fat' for c in drawn]
     fb = FontBuilder(EM, isTTF=True)
     fb.setupGlyphOrder(['.notdef', *names.values(), *fat]); fb.setupCharacterMap(names)
     frame = [[[(0, 0), (GRID, 0), (GRID, GRID), (0, GRID), (0, 0)]], (SIDE, FOOT, SIDE + 500, CAPITAL)]
-    glyphs, widths = {'.notdef': glyph(draw(*frame, weight)), 'space': glyph([]), 'uni3000': glyph([])}, {'.notdef': 600, 'space': 250, 'uni3000': EM}
+    glyphs, widths = {'.notdef': glyph(draw(*frame, weight)), 'space': glyph([]), 'uni00A0': glyph([]), 'uni3000': glyph([])}, {'.notdef': 600, 'space': 250, 'uni00A0': 250, 'uni3000': EM}
     for ch, entry in found.items(): glyphs[named(ch)] = glyph(quads(entry, weight)); widths[named(ch)] = entry[2]
     for ch, (light, heavy) in drawn.items():
         for name, g in ((named(ch), light), (named(ch) + '.fat', heavy)): glyphs[name] = g; widths[name] = EM
@@ -241,21 +241,20 @@ def master(found, drawn, weight):
     fb.setupHorizontalMetrics({n: (widths[n], g.xMin if g.numberOfContours else 0) for n, g in glyphs.items()})
     fb.setupHorizontalHeader(ascent=UP, descent=-DOWN); titled(fb, FAMILY, WEIGHTS[weight])
     fb.setupOS2(version=4, sTypoAscender=UP, sTypoDescender=-DOWN, sTypoLineGap=0, usWinAscent=UP, usWinDescent=HANG, usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=CAPITAL, fsSelection=0xC0)
-    fb.setupPost(italicAngle=0); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
+    pages(fb.font); unhinted(fb.font); fb.setupPost(italicAngle=0); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
     return fb.font
 
 def merged(found, drawn):
     doc = DesignSpaceDocument(); axis = AxisDescriptor(); axis.name, axis.tag, axis.minimum, axis.default, axis.maximum = 'Weight', 'wght', 300, 300, 900; axis.map = EVEN; doc.addAxis(axis)
     for weight in THIN:
         s = SourceDescriptor(); s.font, s.location, s.name = master(found, drawn, weight), {'Weight': weight}, str(weight); doc.addSource(s)
-    for weight, style in WEIGHTS.items(): doc.addInstanceDescriptor(familyName=FAMILY, styleName=style, location={'Weight': axis.map_forward(weight)}, postScriptFontName=f'{PLAIN}-{style}')
-    if drawn: doc.addRule(RuleDescriptor(name='fat', conditionSets=[[dict(name='Weight', minimum=axis.map_forward(FAT), maximum=900)]], subs=[(named(c), named(c) + '.fat') for c in drawn]))
+    for weight, style in sorted(INSTANCES.items()): doc.addInstanceDescriptor(familyName=FAMILY, styleName=style, location={'Weight': axis.map_forward(weight)}, postScriptFontName=f'{PLAIN}-{style}')
+    rule = RuleDescriptor(name='fat', conditionSets=[[dict(name='Weight', minimum=axis.map_forward(FAT), maximum=900)]], subs=[(named(c), named(c) + '.fat') for c in drawn])
     font = merge(doc)[0]; still = [c for c in found if not font['gvar'].variations.get(named(c))]
     if still: raise SystemExit('one weight only: ' + ' '.join(still))
     latin = lambda weight: {c: (e[2], unary_union([Polygon(q).buffer(0) for q in quads(e, weight)])) for c, e in found.items() if ord(c) < 0x250 or c in '‘’“”ẞẀẁẂẃẄẅỲỳ'}
     pairs = kerned(latin(900), CLOSE, 150, latin(300))
-    addOpenTypeFeaturesFromString(font, 'languagesystem DFLT dflt; languagesystem latn dflt; feature kern {' + written(pairs, found, named) + '} kern;', tables=['GPOS'])
-    return font
+    anchors(font, written(pairs, found, named)); doc.addRule(rule); addGSUBFeatureVariations(font, doc); stat(font, dict(sorted(INSTANCES.items())), 700); overlaps(font); return font
 
 def smoothed(font):
     for name in font.getGlyphOrder():
@@ -267,15 +266,14 @@ def smoothed(font):
 
 def fixed(font, weight, style, drawn):
     out = instancer.instantiateVariableFont(font, {'wght': weight}, inplace=False, overlap=instancer.OverlapMode.KEEP_AND_SET_FLAGS)
-    if 'GSUB' in out: del out['GSUB']
     if weight >= FAT:
         for table in out['cmap'].tables: table.cmap = {k: n + '.fat' if chr(k) in drawn else n for k, n in table.cmap.items()}
     out['name'].names = [n for n in out['name'].names if n.nameID < 25 and n.nameID not in (16, 17)]; plain = style in ('Regular', 'Bold')
     for n, text in ((1, FAMILY if plain else f'{FAMILY} {style}'), (2, style if plain else 'Regular'), (3, f'{PLAIN}-{style} {VERSION}'), (4, f'{FAMILY} {style}'), (6, f'{PLAIN}-{style}')): out['name'].setName(text, n, 3, 1, 0x409)
     if not plain: out['name'].setName(FAMILY, 16, 3, 1, 0x409); out['name'].setName(style, 17, 3, 1, 0x409)
     out['OS/2'].usWeightClass = weight; out['OS/2'].fsSelection = 0xA0 if style == 'Bold' else 0xC0; out['head'].macStyle = int(style == 'Bold')
-    options = subset.Options(); options.layout_features = ['*']; options.name_IDs = ['*']; options.notdef_outline = True; options.glyph_names = True
-    worker = subset.Subsetter(options); worker.populate(unicodes=list(out.getBestCmap())); worker.subset(out); removeOverlaps(out); smoothed(out); return out
+    options = subset.Options(); options.layout_features = ['kern', *MARKS]; options.name_IDs = ['*']; options.notdef_outline = True; options.glyph_names = True
+    worker = subset.Subsetter(options); worker.populate(unicodes=list(out.getBestCmap())); worker.subset(out); removeOverlaps(out); smoothed(out); overlaps(out); stat(out, {weight: style}); return out
 
 def main(out, chosen):
     out = Path(out); found = letters(); drawn = pictures(chosen)

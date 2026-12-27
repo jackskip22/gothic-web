@@ -119,8 +119,62 @@ def extra(texts, kit):
     for ch, (wide, looks) in everything(rows, kit).items():
         yield ch, ' | '.join([f'{wide:g}', *('; '.join(t + ' ' + ' '.join(f'{x:.1f},{y:.1f}' for x, y in q) for t, q in look) for look in looks)])
 
+SPACING = {'¨': 'dots', '¯': 'flat', '´': 'acute', '¸': 'tail', 'ˆ': 'roof', 'ˇ': 'hook', '˘': 'cup', '˙': 'dot', '˚': 'ring', '˛': 'claw', '˜': 'wave', '˝': 'twice'}
+SIGNS_EXTRA = 'ȷ‚„ªº®™'
+LOOSE = {*ABOVE, *BELOW, *SPACING, *SIGNS_EXTRA, *'‹›−'}
+
+def scaled_quads(quads, sx, sy, x0, y0, dx, dy):
+    return [(t, [(dx + (x - x0) * sx, dy + (y - y0) * sy) for x, y in q]) for t, q in quads]
+
+def standalone(ch, rows, kit):
+    get = lambda c: ([list(l) for l in rows[c][1]], rows[c][0]); low, mid, side = kit['low'], kit['small'], kit['side']; K = kit['looks']
+    if ch == 'ȷ': a, w = get('j'); return w, [[q for q in l if min(y for _, y in q[1]) > mid - 5] for l in a]
+    if ch == '‚': return get(',')[1], get(',')[0]
+    if ch == '„':
+        a, w = get(','); by = round(max(span(l)[1] - span(l)[0] for l in a) + (74 if side else 96))
+        return w + by, [l + [(t, [(x + by, y) for x, y in q]) for t, q in l] for l in a]
+    if ch in 'ªº':
+        a, w = get('a' if ch == 'ª' else 'o'); out = []
+        for l in a:
+            x0, _ = span(l); out.append(scaled_quads(l, .64, .74, x0, mid, side, 0))
+        return round((w - 2 * side) * .64 + 2 * side), out
+    if ch == '™':
+        (ta, _), (ma, _) = get('T'), get('M'); out = []; gap = 42 if side else 56
+        for tl, ml in zip(ta, ma):
+            tx0, tx1 = span(tl); mx0, _ = span(ml); q1 = scaled_quads(tl, .5, .52, tx0, 0, side, 0)
+            q2 = scaled_quads(ml, .5, .52, mx0, 0, side + (tx1 - tx0) * .5 + gap, 0); out.append(q1 + q2)
+        return round(max(span(l)[1] for l in out) + side), out
+    if ch == '®':
+        ra, _ = get('R'); out = []; fw = 840 if side else 1080
+        for rl, k in zip(ra, K):
+            p, h = min(k['post'], 128 if side else 134), min(k['h'], 66)
+            frame = [rect(side, 0, side + p, low), rect(side + fw - p, 0, side + fw, low), ('b', rect(side, 0, side + fw, h)[1]), ('b', rect(side, low - h, side + fw, low)[1])]
+            r_thin = ra[0] if p > 100 else rl
+            rx0_t, rx1_t = span(r_thin); dx_t = side + (fw - (rx1_t - rx0_t) * .48) / 2
+            out.append(frame + scaled_quads(r_thin, .48, .52, rx0_t, 0, dx_t, low * .24))
+        return fw + 2 * side, out
+    comb = '̀' <= ch < 'Ͱ'
+    kind = ABOVE.get(ch) or BELOW.get(ch) or SPACING[ch]
+    below = kind in ('comma', 'tail', 'claw')
+    w = 0 if comb else (420 if below else 500) if side else (380 if below else 460)
+    out = []
+    for k in K:
+        if below:
+            xm = (-10 if side else 35) if comb else w / 2
+            t, h = k['foot'], k['drop']
+            if kind == 'comma': qs = [lean(xm + t * .34, xm - t * .5, low + k['gap'] * .8, low + h, t * .9)]
+            elif kind == 'tail': qs = [rect(xm - t / 2, low - 5, xm + t / 2, low + h), rect(xm - t / 2 - k['toe'], low + h - k['bar'], xm + t / 2, low + h)]
+            else: qs = [rect(xm - t / 2, low - 5, xm + t / 2, low + h), rect(xm - t / 2, low + h - k['bar'], xm + t / 2 + k['toe'], low + h)]
+            out.append(qs)
+        else:
+            xm = (-65 if side else -72) if comb else w / 2
+            up = mid - k['gap'] - k['tall']
+            out.append([(t, [(xm + x, up + y) for x, y in q]) for t, q in mark(kind, k, kit['room'] + 40)])
+    return w, out
+
 def everything(rows, kit):
-    out = {ch: accented(ch, rows[split(ch)[0]][1], rows[split(ch)[0]][0], kit) for ch in WANTED}; return out | {ch: built(ch, rows, kit) for ch in OTHERS}
+    out = {ch: accented(ch, rows[split(ch)[0]][1], rows[split(ch)[0]][0], kit) for ch in WANTED} | {ch: built(ch, rows, kit) for ch in OTHERS}
+    return out | {ch: standalone(ch, rows, kit) for ch in [*SIGNS_EXTRA, *SPACING, *ABOVE, *BELOW]}
 
 SECOND_KIT = dict(low=730, small=285, deep=900, side=44, room=250, curl=240, looks=[
     dict(post=56, h=53, slant=62, tall=104, reach=112, point=22, dot=64, high=64, bar=48, slit=44, round=66, wall=42, rim=36, hoop=0, gap=40, foot=54, drop=122, toe=62, cross=60, beam=50),

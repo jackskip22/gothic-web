@@ -9,7 +9,7 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib.models import VariationModel, normalizeValue, piecewiseLinearMap
 from pathops import Path as Shape
-from make import spans
+from make import light, spans
 from .build import LETTERS, SYLLABLES, glyph, pointed
 from .looks import FAMILIES
 
@@ -78,7 +78,7 @@ def extended(font, family, made, weight=None, axis=None, segments=None):
 
 
 def small(font, codes):
-    options = subset.Options(); options.layout_features = []; options.name_IDs = ['*']; options.notdef_outline = True; options.recalc_timestamp = False; options.drop_tables += ['STAT'] if 'fvar' not in font else []
+    options = light(font); options.layout_features = []
     tool = subset.Subsetter(options); tool.populate(unicodes=codes); tool.subset(font); return font
 
 

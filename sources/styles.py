@@ -2,6 +2,7 @@ from shapely import difference, make_valid, set_precision, union_all
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from level import STEP
+from rounds import dense, flowing
 
 QUARTER = 4
 
@@ -38,9 +39,13 @@ def filled(pieces, least=400): return unary_union([Polygon(p.exterior, [r for r 
 
 def thick(quad): sides = [LineString([quad[i], quad[(i + 1) % len(quad)]]).length for i in range(len(quad))]; return min(*(sides if len(quad) == 4 else [9999]), Polygon(quad).buffer(0).area / max(sides))
 
+def rounded(shape, slack):
+    ring = lambda r: dense(made) if (made := flowing(list(r.coords)[:-1], 4, slack)) else r
+    return unary_union([Polygon(ring(p.exterior), [ring(r) for r in p.interiors]).buffer(0) for p in parts(shape)])
+
 def whole(quads, picture=False):
     plain = unary_union([Polygon(q).buffer(0) for _, q in quads])
-    if picture: return set_precision(swollen(swollen(unary_union(parts(set_precision(plain, .5))), 1), -1), .5)
+    if picture: plain = set_precision(swollen(swollen(unary_union(parts(set_precision(plain, .5))), 1), -1), .5); return plain if picture is True else rounded(plain, picture)
     shut = square(square(plain, 1), -1)
     return shut if shut.is_valid and plain.difference(shut).area < 40 else plain
 
@@ -59,7 +64,7 @@ class Letter:
 
     def round_posts(self):
         if self.picture:
-            full = whole([('p', q) for q in self.posts], True); out = soft(full, .024 * self.tall)
+            full = whole([('p', q) for q in self.posts], self.picture); out = soft(full, .024 * self.tall)
             lost = [soft(p, .008 * self.tall) for p in parts(full) if p.area > 150 and not p.intersects(out)]; return unary_union([out, *lost]) if lost else out
         shape = unary_union([soft(square(square(unary_union([Polygon(q).buffer(0) for q in run]), .5), -.5) if len(run) > 1 else Polygon(run[0]).buffer(0), min(.046 * self.tall, .4 * min(map(thick, run)))) for run in chained(self.posts)])
         return grow(grow(shape, .008 * self.tall), -.008 * self.tall)

@@ -4,6 +4,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib import TTFont
 from pathops import Path as Shape
+from make import light
 
 def between(looks, stops, at):
     if at in stops: return looks[stops.index(at)]
@@ -41,7 +42,7 @@ def otf(ttf, drawn, stops, at, to, k=1):
 
 ACCENTS = 'ccmp', 'mark', 'mkmk'
 def cut(font, to, signs=None, features=('kern',)):
-    options = subset.Options(); options.flavor = 'woff2'; options.layout_features = list(features); options.notdef_outline = True; options.name_IDs = ['*']; options.recalc_timestamp = False
+    options = light(font); options.flavor = 'woff2'; options.layout_features = list(features)
     if signs is None: font.flavor = 'woff2'; font.save(to); return
     'GDEF' in font and features == ('kern',) and setattr(font['GDEF'].table, 'GlyphClassDef', None); tool = subset.Subsetter(options); tool.populate(unicodes=signs); tool.subset(font); font.flavor = 'woff2'; font.save(to)
 

@@ -14,7 +14,7 @@ def kinds(names):
     return [c for c in marks if c not in UNDER + OGONEK], [c for c in marks if c in UNDER], [c for c in marks if c == OGONEK]
 
 def composed(names):
-    top = kinds(names)[0]; whole = [(normalize('NFD', c), c) for c in names if len(c) == 1 and len(normalize('NFD', c)) == 2 and all(p in names for p in normalize('NFD', c))]
+    top = kinds(names)[0]; whole = [(normalize('NFD', c), c) for c in names if len(c) == 1 and c < 'Ḁ' and len(normalize('NFD', c)) == 2 and all(p in names for p in normalize('NFD', c))]
     return block('ccmp', ['lookup whole {', *(f'sub {names[b]} {names[m]} by {names[c]};' for (b, m), c in whole), '} whole;', 'lookup dotless {', f"sub [{names['i']} {names['j']}]' {group(names, top)} by [{names['ı']} {names['ȷ']}];", '} dotless;'])
 
 def local(names, dot=None):

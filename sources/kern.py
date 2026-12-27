@@ -21,7 +21,7 @@ def gap(right, left):
 
 def kerned(letters, near=NEAR, most=MOST, more=None):
     if not KERN: return {}
-    use = [c for c in letters if c not in WANTED and c not in SECOND and c.isalnum() or c in '.,-\'"\u2018\u2019\u201c\u201d:;!?/%']; pairs = {}
+    use = [c for c in letters if c not in 'ªºȷ' and (c not in WANTED and c not in SECOND and c.isalnum() or c in '.,-\'"\u2018\u2019\u201c\u201d:;!?/%')]; pairs = {}
     looks = [{c: sides(shape, width) for c, (width, shape) in look.items() if c in use} for look in (letters, more) if look]; edges = looks[0]; even = gap(edges['H'][1], edges['H'][0])[0]
     for a in use:
         for b in use:
@@ -34,6 +34,7 @@ def kerned(letters, near=NEAR, most=MOST, more=None):
 def written(pairs, letters, named):
     first, second = {}, {}
     for c in letters:
+        if c in 'ªºȷ' or '̀' <= c < 'Ͱ': continue
         if c not in BESIDE: first.setdefault(heads(c, FIRST), []).append(named(c))
         second.setdefault(heads(c, SECOND), []).append(named(c))
     lone = lambda a, b: len(first[a]) == len(second[b]) == 1; group = lambda names: '[' + ' '.join(names) + ']'

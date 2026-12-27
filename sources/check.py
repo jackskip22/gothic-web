@@ -7,16 +7,17 @@ from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 from build import HERE, letters
-from rules import DOWN, HANG, SHAPES, STYLES, SYMBOLS, UP
+from accents import LOOSE as MARKED
+from rules import DOWN, HANG, ROUND, SHAPES, STYLES, SYMBOLS, UP
 from interface.build import letters as interface
 from korean.laws import ALL as KOREAN, drawings, firm, jobs as korean, judged, looked, twins
 from interface.rules import WEIGHTS
 from mono.laws import broken, leaning
 from mono.japanese import CELL, signs as eastern, width
 from mono.laws_japanese import broken as astray, sound as true
-from mono.shaped import accents
+from mono.shaped import accents, shaper
 from mono.world import SAME, STRESSED, script
-from mono.rules import EMPTY, LINE, TERMINAL, LOOSE, NEEDS, RANGES, WORLD, SPARE, WEIGHTS as CODE, WIDE, characters
+from mono.rules import EMPTY, LINE, MORE, TERMINAL, LOOSE, NEEDS, RANGES, WORLD, SPARE, WEIGHTS as CODE, WIDE, characters
 
 hangul = set(KOREAN)
 ALIKE = {'ヘへ', 'ベべ', 'ペぺ', '＠@', 'lI', 'ĐÐ', '‚,', 'ȚŢ', 'țţ', 'ŢȚ', 'ţț', '\ue0bf\ue0b9', '\ue0bd\ue0bb'}
@@ -123,6 +124,30 @@ def curved(path):
     if any(font['hmtx'][n][0] != (0 if c in LOOSE else CELL if c == 0x3000 else width(chr(c)) if c in east else WIDE) for c, n in names.items()) or set(names) != set(characters()) | east | {0x3000}: bad.append(f'{path.name}: another width or other letters')
     return bad + accents(path)
 
+def dressed(path):
+    font = TTFont(path); os2, names, whole, bad = font['OS/2'], font.getBestCmap(), 'fvar' in font, []; mono = 'Mono' in path.name; go = shaper(path)
+    if os2.ulCodePageRange1 & 0xa0003 != 0xa0003: bad.append('code pages')
+    if {r.BaseScriptTag for r in font['BASE'].table.HorizAxis.BaseScriptList.BaseScriptRecord} != {'DFLT', 'hang', 'hani', 'kana', 'latn'}: bad.append('no BASE of its own')
+    if font.sfntVersion != 'OTTO' and not ('gasp' in font and 'prep' in font): bad.append('gasp or prep')
+    if 'STAT' not in font or not font['name'].getDebugName(4).startswith(font['name'].getDebugName(16) or font['name'].getDebugName(1)): bad.append('STAT or names')
+    if whole and 'Italic' in path.name and font['name'].getDebugName(25) != 'GothicWebMonoItalic': bad.append('the italic names')
+    if font['hmtx'][names[0xa0]][0] != font['hmtx'][names[0x20]][0]: bad.append('the no-break space')
+    if whole and not mono and [i.coordinates['wght'] for i in font['fvar'].instances] != [*range(300, 1000, 100)]: bad.append('named weights')
+    if not mono:
+        for text in ('q\u0301', 'x\u0327', 'i\u030a', 'j\u0303'):
+            signs, places = go(text)
+            if len(signs) != 2 or places[1][2] or not places[1][0] or signs[0] != {'i': 'ı', 'j': 'ȷ'}.get(text[0], text[0]): bad.append(f'{text} came as {signs} {places}')
+        if 'GothicWeb-' not in path.name and not whole:
+            wide = font['hmtx'][names[0x30]][0]
+            if any(p[2] != wide for p in go('1A7.4T', 'tnum')[1][::2]) or go('A1')[1][0][2] == go('A1', 'tnum')[1][0][2]: bad.append('numbers in tables')
+        shapes = font.getGlyphSet()
+        for sign in ROUND:
+            pen = DecomposingRecordingPen(shapes); shapes[names[ord(sign)]].draw(pen)
+            for ring in bends(pen):
+                sides = [(q[0] - p[0], q[1] - p[1]) if not c and dist(p, q) > 30 else None for p, c, q in ring]; turns = [degrees(atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) if u and v else 0 for u, v in zip(sides, sides[1:] + sides[:1])]
+                if any(a * b > 0 and 2 < min(abs(a), abs(b)) and max(abs(a), abs(b)) < 20 for a, b in zip(turns, turns[1:] + turns[:1])): bad.append(f'{sign} is a polygon')
+    return [f'{path.name}: {b}' for b in bad]
+
 def ink(path):
     font = TTFont(path); shapes, out = font.getGlyphSet(), {}
     for code, name in font.getBestCmap().items():
@@ -136,11 +161,11 @@ with Pool() as pool:
     sound = pool.map_async(opened, sorted(files, key=lambda p: -p.stat().st_size), 1); laws = [pool.apply_async(f) for f in (broken, leaning, astray)]; strokes = pool.map_async(true, list(dict.fromkeys(eastern())), 24)
     looks = [family(pool, [p for p in fonts if p not in mono and p not in web], wide, len(STYLES), line), family(pool, web, even, len(WEIGHTS), line), family(pool, mono, code | east, 2 * len(CODE), (*LINE, 0, *LINE, SPARE[0], -SPARE[1]), -345, 966)]
     curves = pool.map_async(curved, mono, 1); weights = pool.map_async(ink, [root / f'fonts/ttf/GothicWebMono-{look}.ttf' for look in ('Light', 'SemiBold', 'LightItalic', 'SemiBoldItalic')], 1)
-    signs = pool.imap_unordered(looked, korean(root), 1); firmness = pool.map_async(firm, drawings(), 1); alike = pool.map_async(twins, fonts, 1)
+    signs = pool.imap_unordered(looked, korean(root), 1); firmness = pool.map_async(firm, drawings(), 1); alike = pool.map_async(twins, fonts, 1); tables = pool.map_async(dressed, [p for p in files if 'webfonts' not in p.parts], 1)
     for look in looks: joined(*look)
     for part in (*sound.get(), *curves.get(), *strokes.get(), *(l.get() for l in laws)): bad += part
     light, heavy, *slanted = weights.get(); bad += judged(signs, root)
-    for part in (*firmness.get(), *alike.get()): bad += part
+    for part in (*firmness.get(), *alike.get(), *tables.get()): bad += part
 for code, much, heavy in [(c, much, b) for a, b in ((light, heavy), slanted) for c, much in a.items()]:
     if much and heavy[code] < 1.195 * much and not 0x2580 <= code < 0x25a0 and code not in SOLID and chr(code) not in '▲▶▼◀●■▪◆§【】〓': bad.append(f'Mono: {chr(code)} is hardly bolder in SemiBold, {heavy[code] / much:.2f}')
 for name, signs in {name: {c for c in characters() if script(c) == name} for name in ('cyrillic', 'greek', 'terminal', 'all')}.items():
@@ -154,4 +179,9 @@ for look in ('', 'Italic'):
     if parts['all'] != set(characters((RANGES,))) or parts['signs'] | parts['accents'] < set(characters((NEEDS,))): bad.append('Mono: a web part holds other letters')
 pieces = [set(TTFont(root / f'fonts/webfonts/GothicWebMono-{name}.woff2').getBestCmap()) for name in ('kana', *(f'kanji-{n}' for n in range(1, 8)))]
 if sum(map(len, pieces)) != len(set().union(*pieces)) or set().union(*pieces) != east | {0x3000}: bad.append('Mono: the Japanese parts overlap or miss letters')
+for look in ('', 'Italic'):
+    if set(TTFont(root / f'fonts/webfonts/GothicWebMono{look}-more.woff2').getBestCmap()) != set(characters((MORE,))): bad.append(f'Mono{look}: the part more holds other letters')
+for look in ('', *STYLES):
+    accented, latin = (set(map(chr, TTFont(root / f'fonts/webfonts/GothicWeb{look}-{name}.woff2').getBestCmap())) for name in ('accents', 'latin'))
+    if not MARKED < accented or MARKED & latin or '\xa0' not in latin: bad.append(f'{look}: the web parts hold other letters')
 print(len(files), 'files,', len(wide), 'letters,', len(characters()) + len(east) + 1, 'in Mono,', len(KOREAN), 'in Korean'); print('\n'.join(bad) or 'all good'); sys.exit(bool(bad))

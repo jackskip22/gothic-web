@@ -9,12 +9,11 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent, GlyphCoordinates, flagOverlapSimple
 from fontTools.ttLib.tables.ttProgram import Program
-from fontTools.otlLib.builder import buildStatTable
 from fontTools.ttLib import TTFont
 from fontTools.varLib import build as merge, instancer
 from string import ascii_letters as LETTERS
 from .files import ACCENTS, cut, otf, ranges
-from make import SLICES, named, titled
+from make import SLICES, named, overlaps, pages, stat, titled, unhinted
 from . import japanese
 from .features import SCRIPTS, block, capital, composed, local, middle, placed, stacked
 from .lean import STEP
@@ -23,7 +22,7 @@ from .more import HOOKS, LEANT, SPOTS
 from .terminal import BRAILLE, loose as parted
 from .world import SAME, STRESSED, script
 from .strokes import TALL as HEAD
-from .rules import EM, EMPTY, FAMILY, LINE, LOOSE, MASTERS, TERMINAL, NEEDS, RANGES, WORLD, SMALL, SPARE, STEPS, STRIKE, TALL, UNDER, VERSION, WEIGHTS, WIDE, characters
+from .rules import EM, EMPTY, FAMILY, LINE, LOOSE, MASTERS, MORE, TERMINAL, NEEDS, RANGES, WORLD, SMALL, SPARE, STEPS, STRIKE, TALL, UNDER, VERSION, WEIGHTS, WIDE, characters
 
 PLAIN = FAMILY.replace(' ', '')
 ENDS = min(WEIGHTS), max(WEIGHTS)
@@ -60,8 +59,8 @@ def spots(names, italic):
     for c in out: x = here.get(SAME.get(c, c)); out[c] = out[c] if x is None else ((x, out[c][0][1]), *out[c][1:])
     return out | {'ı': out['i'], 'ȷ': out['j']} | {c: (-300, 530 if ord(c) < 0x320 else 0) for c in names if ord(c) in LOOSE}
 
-def pointed(name):
-    g = Glyph(); g.numberOfContours = -1; c = GlyphComponent(); c.glyphName, c.x, c.y, c.flags = name, 0, 0, 0x204; g.components = [c]; return g
+def pointed(name, flags=0x204):
+    g = Glyph(); g.numberOfContours = -1; c = GlyphComponent(); c.glyphName, c.x, c.y, c.flags = name, 0, 0, flags; g.components = [c]; return g
 
 def stacked_dots(code):
     g = Glyph(); g.numberOfContours = -1; g.components = []
@@ -89,8 +88,8 @@ def masters(sets, italic=False, east=None):
         for g in made.values(): g.recalcBounds(fb.font['glyf'])
         fb.setupHorizontalMetrics({n: (0 if n in loose else wide.get(n, WIDE), g.xMin if g.numberOfContours else 0) for n, g in made.items()}); fb.setupHorizontalHeader(ascent=LINE[0], descent=LINE[1]); titled(fb, FAMILY, styled(WEIGHTS[weight], italic), number=VERSION)
         fb.setupOS2(version=4, sTypoAscender=LINE[0], sTypoDescender=LINE[1], sTypoLineGap=0, usWinAscent=SPARE[0], usWinDescent=SPARE[1], usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=TALL, yStrikeoutPosition=STRIKE[0], yStrikeoutSize=STRIKE[1], fsSelection=0xC0)
-        if east: fb.font['OS/2'].xAvgCharWidth = WIDE; fb.font['OS/2'].ulCodePageRange1 = 1 | 1 << 17; fb.font['OS/2'].recalcUnicodeRanges(fb.font)
-        fb.font['OS/2'].panose.bFamilyType = 2; fb.font['OS/2'].panose.bProportion = 9
+        if east: fb.font['OS/2'].xAvgCharWidth = WIDE; fb.font['OS/2'].recalcUnicodeRanges(fb.font)
+        fb.font['OS/2'].panose.bFamilyType = 2; fb.font['OS/2'].panose.bProportion = 9; pages(fb.font); unhinted(fb.font)
         fb.setupPost(isFixedPitch=1, underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800); slanted(fb.font, italic); by = STEP if italic else 0
         if NEEDS in sets: addOpenTypeFeaturesFromString(fb.font, placed(signs, put, by=by) + capital(signs, lambda c: middle(draw(c, weight)), by=by) + block('ss02', [f"pos {signs[':']}' <0 {35} 0 0> {signs['=']};"]), tables={'GPOS', 'GDEF'}); addOpenTypeFeaturesFromString(fb.font, SCRIPTS + composed(signs) + local(signs) + block('ss01', ['featureNames { name "Braille dots"; };', *(f'sub {signs[chr(c)]} by {parted(c)};' for c in BRAILLE)]), tables={'GSUB', 'name'})
         yield weight, fb.font
@@ -101,25 +100,27 @@ def fixed(font, weight, style, italic=False):
     out['name'].names = [n for n in out['name'].names if (n.nameID < 25 or n.nameID in kept) and n.nameID not in (16, 17)]; bold = weight == ENDS[1]; plain = style == 'Regular' or bold; own, style = style, styled(style, italic)
     for n, text in ((1, FAMILY if plain else f'{FAMILY} {own}'), (2, styled('Bold' if bold else 'Regular', italic)), (3, f'{PLAIN}-{joined(style)} {VERSION}'), (4, f'{FAMILY} {style}'), (6, f'{PLAIN}-{joined(style)}')): out['name'].setName(text, n, 3, 1, 0x409)
     if own != 'Regular': out['name'].setName(FAMILY, 16, 3, 1, 0x409); out['name'].setName(style, 17, 3, 1, 0x409)
-    out['OS/2'].usWeightClass = weight; out['OS/2'].fsSelection = 0xA0 if bold else 0xC0; out['head'].macStyle = int(bold); slanted(out, italic); removeOverlaps(out); return out
+    out['OS/2'].usWeightClass = weight; out['OS/2'].fsSelection = 0xA0 if bold else 0xC0; out['head'].macStyle = int(bold); slanted(out, italic); removeOverlaps(out); overlaps(out); return out
 
 def single(task):
     out, weight, style, drawn, italic, latin = task; name = f'{PLAIN}-{joined(styled(style, italic))}'; ttf = out / 'fonts/ttf' / f'{name}.ttf'; fixed(TTFont(out / 'fonts/variable' / whole(italic), recalcTimestamp=False), weight, style, italic).save(ttf)
     otf(ttf, drawn, MASTERS, STEPS.get(weight, weight), out / 'fonts/otf' / f'{name}.otf'); small = BytesIO(); fixed(TTFont(BytesIO(latin), recalcTimestamp=False), weight, style, italic).save(small)
     for part, end in PARTS.items(): small.seek(0); cut(TTFont(small, recalcTimestamp=False), out / 'fonts/webfonts' / f'{name}{end}.woff2', [c for c in characters() if script(c) == part], ('*',) if part == 'all' else ('kern',))
 
-def variable(sets=(RANGES, NEEDS, WORLD, TERMINAL), italic=False, east=None):
+def variable(sets=(RANGES, NEEDS, WORLD, TERMINAL, MORE), italic=False, east=None):
     doc = DesignSpaceDocument(); axis = AxisDescriptor(); axis.name, axis.tag, axis.minimum, axis.default, axis.maximum = 'Weight', 'wght', ENDS[0], 400, ENDS[1]; axis.map = [(w, STEPS.get(w, w)) for w in WEIGHTS]; doc.addAxis(axis)
     for weight, font in masters(sets, italic, east): s = SourceDescriptor(); s.font, s.location, s.name = font, {'Weight': weight}, str(weight); doc.addSource(s)
     for weight, style in WEIGHTS.items(): doc.addInstanceDescriptor(familyName=FAMILY, styleName=styled(style, italic), location={'Weight': STEPS.get(weight, weight)}, postScriptFontName=f'{PLAIN}-{joined(styled(style, italic))}')
-    font = merge(doc)[0]; buildStatTable(font, [dict(tag='wght', name='Weight', values=[dict(value=w, name=n, flags=2 if w == 400 else 0, **({'linkedValue': 600} if w == 400 else {})) for w, n in WEIGHTS.items()]), dict(tag='ital', name='Italic', values=[dict(value=1, name='Italic') if italic else dict(value=0, name='Roman', flags=2, linkedValue=1)])], elidedFallbackName=2, macNames=False); return font
+    font = merge(doc)[0]; stat(font, WEIGHTS, more=[dict(tag='ital', name='Italic', values=[dict(value=1, name='Italic') if italic else dict(value=0, name='Roman', flags=2, linkedValue=1)])]); overlaps(font)
+    if italic: font['name'].setName(f'{PLAIN}Italic', 25, 3, 1, 0x409)
+    return font
 
 def family(out, east, italic=False):
     file = out / 'fonts/variable' / whole(italic); mark, how_ = ('Italic', 'font-style:italic;') if italic else ('', ''); variable(italic=italic, east=east).save(file); latin = BytesIO(); variable(italic=italic).save(latin); before = BytesIO(); variable((RANGES,), italic).save(before)
     drawn = {chr(c): [draw(chr(c), w, italic=italic) for w in MASTERS] for c in characters() if c not in EMPTY} | {parted(c): [draw(parted(c), w) for w in MASTERS] for c in BRAILLE} | east
     with Pool() as pool: pool.map(single, [(out, w, n, drawn, italic, latin.getvalue()) for w, n in WEIGHTS.items()], 1)
     loose = {ord(c) for c in LETTERS + STRESSED} | {c for c in characters() if c in LOOSE}; signs = set(characters((NEEDS,))) - loose; css = []
-    for name, codes, font, how in (('accents', loose, latin, ACCENTS), ('terminal', set(characters((TERMINAL,))), latin, ('ss01',)), *((name, {c for c in characters((WORLD,)) if script(c) == name}, latin, ('kern',)) for name in ('cyrillic', 'greek')), ('signs', signs, latin, ('kern',)), ('all', set(characters((RANGES,))), before, ('kern',))):
+    for name, codes, font, how in (('accents', loose, latin, ACCENTS), ('terminal', set(characters((TERMINAL,))), latin, ('ss01',)), *((name, {c for c in characters((WORLD,)) if script(c) == name}, latin, ('kern',)) for name in ('cyrillic', 'greek')), ('signs', signs, latin, ('kern',)), ('more', set(characters((MORE,))), latin, ('kern',)), ('all', set(characters((RANGES,))), before, ('kern',))):
         font.seek(0)
         cut(TTFont(font, recalcTimestamp=False), out / 'fonts/webfonts' / f'{PLAIN}{mark}-{name}.woff2', codes, how); css.append(f"@font-face{{font-family:'{FAMILY}';{how_}font-weight:{ENDS[0]} {ENDS[1]};font-display:swap;src:url(fonts/webfonts/{PLAIN}{mark}-{name}.woff2) format('woff2');unicode-range:{ranges(codes)}}}")
     for name, codes in eastern(east):
