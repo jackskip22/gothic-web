@@ -126,8 +126,9 @@ def curved(path):
 
 def dressed(path):
     font = TTFont(path); os2, names, whole, bad = font['OS/2'], font.getBestCmap(), 'fvar' in font, []; mono = 'Mono' in path.name; go = shaper(path)
-    if os2.ulCodePageRange1 & 0xa0003 != 0xa0003: bad.append('code pages')
-    if {r.BaseScriptTag for r in font['BASE'].table.HorizAxis.BaseScriptList.BaseScriptRecord} != {'DFLT', 'hang', 'hani', 'kana', 'latn'}: bad.append('no BASE of its own')
+    latin = path.parent.name == 'google'
+    if os2.ulCodePageRange1 & 0xa0003 != 3 * latin + 0xa0003 * (not latin): bad.append('code pages')
+    if not latin and {r.BaseScriptTag for r in font['BASE'].table.HorizAxis.BaseScriptList.BaseScriptRecord} != {'DFLT', 'hang', 'hani', 'kana', 'latn'}: bad.append('no BASE of its own')
     if font.sfntVersion != 'OTTO' and not ('gasp' in font and 'prep' in font): bad.append('gasp or prep')
     if 'STAT' not in font or not font['name'].getDebugName(4).startswith(font['name'].getDebugName(16) or font['name'].getDebugName(1)): bad.append('STAT or names')
     if whole and 'Italic' in path.name and font['name'].getDebugName(25) != 'GothicWebMonoItalic': bad.append('the italic names')
@@ -180,7 +181,7 @@ for look in ('', 'Italic'):
 pieces = [set(TTFont(root / f'fonts/webfonts/GothicWebMono-{name}.woff2').getBestCmap()) for name in ('kana', *(f'kanji-{n}' for n in range(1, 8)))]
 if sum(map(len, pieces)) != len(set().union(*pieces)) or set().union(*pieces) != east | {0x3000}: bad.append('Mono: the Japanese parts overlap or miss letters')
 for look in ('', 'Italic'):
-    if set(TTFont(root / f'fonts/webfonts/GothicWebMono{look}-more.woff2').getBestCmap()) != set(characters((MORE,))): bad.append(f'Mono{look}: the part more holds other letters')
+    if set(TTFont(root / f'fonts/webfonts/GothicWebMono{look}-more.woff2').getBestCmap()) != {c for c in characters((MORE,)) if script(c) == 'all'}: bad.append(f'Mono{look}: the part more holds other letters')
 for look in ('', *STYLES):
     accented, latin = (set(map(chr, TTFont(root / f'fonts/webfonts/GothicWeb{look}-{name}.woff2').getBestCmap())) for name in ('accents', 'latin'))
     if not MARKED < accented or MARKED & latin or '\xa0' not in latin: bad.append(f'{look}: the web parts hold other letters')

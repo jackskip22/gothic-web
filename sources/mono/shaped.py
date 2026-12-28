@@ -13,9 +13,11 @@ def shaper(path):
 LOOSE = 'e\u0301', 'A\u030a', 'c\u0327', 'a\u0328', 's\u0326', 'i\u0308'
 def accents(path):
     go, out = shaper(path), []
+    for c, name in TTFont(path).getBestCmap().items():
+        if name not in (came := go(chr(c))[0]) and chr(c) not in came: out.append(f'{path.name}: {chr(c)} alone came as {came}')
     for pair in LOOSE:
         if len(go(pair)[0]) != 1: out.append(f'{path.name}: {pair} stays in two parts')
-    for text, base in (('x\u0304', 'x'), ('i\u0304\u0301', 'ī'), ('j\u0301', 'ȷ'), ('Q\u0303', 'Q')):
+    for text, base in (('x\u0304', 'x'), ('i\u0304\u0301', 'ī'), ('j\u0301', 'ȷ'), ('Q\u0303', 'Q'), ('і\u0301', 'ı'), ('i\u0331', 'i')):
         signs, places = go(text)
         if signs[0] != base or places[-1][2] or len(signs) != 2: out.append(f'{path.name}: {text} came as {signs}')
     if go('i\u0304\u0301')[1][1][1] <= go('x\u0301')[1][1][1]: out.append(f'{path.name}: two accents lie on each other')

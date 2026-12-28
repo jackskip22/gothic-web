@@ -9,7 +9,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent, GlyphCoordinates, flagOverlapSimple
 from fontTools.ttLib.tables.ttProgram import Program
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, newTable
 from fontTools.varLib import build as merge, instancer
 from string import ascii_letters as LETTERS
 from .files import ACCENTS, cut, otf, ranges
@@ -115,12 +115,14 @@ def variable(sets=(RANGES, NEEDS, WORLD, TERMINAL, MORE), italic=False, east=Non
     if italic: font['name'].setName(f'{PLAIN}Italic', 25, 3, 1, 0x409)
     return font
 
+def listed(data, to): font = TTFont(BytesIO(data), recalcTimestamp=False); tongues = font['meta'] = newTable('meta'); tongues.data = {'dlng': 'Cyrl, Grek, Latn', 'slng': 'Cyrl, Grek, Latn'}; font.save(to)
+
 def family(out, east, italic=False):
-    file = out / 'fonts/variable' / whole(italic); mark, how_ = ('Italic', 'font-style:italic;') if italic else ('', ''); variable(italic=italic, east=east).save(file); latin = BytesIO(); variable(italic=italic).save(latin); before = BytesIO(); variable((RANGES,), italic).save(before)
+    file = out / 'fonts/variable' / whole(italic); mark, how_ = ('Italic', 'font-style:italic;') if italic else ('', ''); variable(italic=italic, east=east).save(file); latin = BytesIO(); variable(italic=italic).save(latin); listed(latin.getvalue(), out / 'fonts/google' / whole(italic)); before = BytesIO(); variable((RANGES,), italic).save(before)
     drawn = {chr(c): [draw(chr(c), w, italic=italic) for w in MASTERS] for c in characters() if c not in EMPTY} | {parted(c): [draw(parted(c), w) for w in MASTERS] for c in BRAILLE} | east
     with Pool() as pool: pool.map(single, [(out, w, n, drawn, italic, latin.getvalue()) for w, n in WEIGHTS.items()], 1)
     loose = {ord(c) for c in LETTERS + STRESSED} | {c for c in characters() if c in LOOSE}; signs = set(characters((NEEDS,))) - loose; css = []
-    for name, codes, font, how in (('accents', loose, latin, ACCENTS), ('terminal', set(characters((TERMINAL,))), latin, ('ss01',)), *((name, {c for c in characters((WORLD,)) if script(c) == name}, latin, ('kern',)) for name in ('cyrillic', 'greek')), ('signs', signs, latin, ('kern',)), ('more', set(characters((MORE,))), latin, ('kern',)), ('all', set(characters((RANGES,))), before, ('kern',))):
+    for name, codes, font, how in (('accents', loose, latin, ACCENTS), ('terminal', set(characters((TERMINAL,))), latin, ('ss01',)), *((name, {c for c in characters((WORLD, MORE)) if script(c) == name}, latin, ('kern',)) for name in ('cyrillic', 'greek')), ('signs', signs, latin, ('kern',)), ('more', {c for c in characters((MORE,)) if script(c) == 'all'}, latin, ('kern',)), ('all', set(characters((RANGES,))), before, ('kern',))):
         font.seek(0)
         cut(TTFont(font, recalcTimestamp=False), out / 'fonts/webfonts' / f'{PLAIN}{mark}-{name}.woff2', codes, how); css.append(f"@font-face{{font-family:'{FAMILY}';{how_}font-weight:{ENDS[0]} {ENDS[1]};font-display:swap;src:url(fonts/webfonts/{PLAIN}{mark}-{name}.woff2) format('woff2');unicode-range:{ranges(codes)}}}")
     for name, codes in eastern(east):
@@ -130,7 +132,7 @@ def family(out, east, italic=False):
 
 def main(out):
     out = Path(out)
-    for part in ('otf', 'ttf', 'variable', 'webfonts'): (out / 'fonts' / part).mkdir(parents=True, exist_ok=True)
+    for part in ('google', 'otf', 'ttf', 'variable', 'webfonts'): (out / 'fonts' / part).mkdir(parents=True, exist_ok=True)
     signs = list(dict.fromkeys(japanese.signs()))
     with Pool() as pool: east = dict(zip(signs, pool.map(look, signs, 24)))
     return family(out, east) + family(out, east, True) + ["@font-face{font-family:'Gothic Web Mono Fallback';src:local('Courier New'),local('Liberation Mono');size-adjust:99.98%;ascent-override:100.52%;descent-override:29.51%;line-gap-override:0%}"]

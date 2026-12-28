@@ -2,7 +2,7 @@ from math import radians, sin
 from .flow import flow
 
 SAME = dict(zip('АВЕКМНОРСТХЅІЈЇЁЀаеорсухѕіјїёѐћұΑΒΕΖΗΙΚΜΝΟΡΤΥΧΪΫΓΠΦονόφγκμ΄ΔүҮһә', 'ABEKMHOPCTXSIJÏËÈaeopcyxsijïëèħұABEZHIKMNOPTYXÏŸГПФovóфүкµ´∆үYhә'))
-SAME = {a: b for a, b in SAME.items() if a != b} | {'\u0387': '\xb7'}
+SAME = {a: b for a, b in SAME.items() if a != b} | {'\u0387': '\xb7', 'ʼ': '’'}
 STRESSED = 'аеиоуыэюяіїєАЕИОУЫЭЮЯІЇЄ'
 def script(c): return 'greek' if 0x370 <= c < 0x400 else 'cyrillic' if 0x400 <= c < 0x530 else 'terminal' if 0x2800 <= c < 0x2900 or 0xe0a0 <= c < 0xe0c0 else 'all'
 CAP, LOW, TALL, DEEP, OVER, MID, WAIST, TAIL = 710, 530, 737, -176, 6, 300, 370, -132
@@ -113,6 +113,12 @@ def world(t):
     def qa(s, z, c): G['K' if c == 'Қ' else 'к'](s, s.q); moved(s, -24); foot(s, z(450, 440), z(580, 590))
     @on('Ңң')
     def nga(s, z, c): G['H' if c == 'Ң' else 'н'](s, s.q); moved(s, -24); foot(s, 600 - side(z, c) - 24 - s.V, z(580, 588))
+    @on('Ҷҷ')
+    def djhe(s, z, c): G['Ч' if c == 'Ҷ' else 'ч'](s, s.q); moved(s, -24); foot(s, 600 - side(z, c) - 24 - s.V, z(580, 588))
+    @on('Ҳҳ')
+    def kha(s, z, c): G['X' if c == 'Ҳ' else 'x'](s, s.q); moved(s, -24); foot(s, *((z(452, 428), z(580, 590)) if c == 'Ҳ' else (z(426, 406), z(568, 580))))
+    @on('Җҗ')
+    def zhje(s, z, c): G['Ж' if c == 'Җ' else 'ж'](s, s.q); s.P[:] = [[[(x * .95, y) for x, y in e] for e in k] for k in s.P]; foot(s, z(478, 460) if c == 'Җ' else z(474, 458), z(588, 596))
     @on('Ұұ')
     def straight(s, z, c): G['Y' if c == 'Ұ' else 'ү'](s, s.q); bar(s, 110, 490, 160 if c == 'Ұ' else -20)
     @on('Өө')

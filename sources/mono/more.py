@@ -183,7 +183,7 @@ def more(t, w, draw, track):
     for code in characters():
         ch = chr(code); parts = normalize('NFD', ch)
         if len(parts) == 2 and ch not in out and code not in EMPTY: out[ch] = lambda a=parts[0], b=parts[1]: marked(a, b)
-    out |= {c: (lambda f=f: f(-300)) for c, f in (MARKS | {'\u0326': under, '\u0327': tail, '\u0328': hook}).items()}
+    out |= {c: (lambda f=f: f(-300)) for c, f in (MARKS | {'\u0326': under, '\u0327': tail, '\u0328': hook, '\u0331': lambda x: level(x, -786)}).items()}
     return out
 
 def cells(ch, s, box, run, poly, penned, mix):

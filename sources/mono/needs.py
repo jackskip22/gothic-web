@@ -16,7 +16,7 @@ def needs(t):
     def bar(y, a, b, f=1): box(a, y - s.B * f / 2, b, y + s.B * f / 2)
     def post(x, a, b, f=1): box(x - s.V * f / 2, a, x + s.V * f / 2, b)
     def even(f, k=1): return lambda: penned(f, P * k)
-    def bold(f): return lambda: penned(f, min(P * 1.55, 176))
+    def bold(f, most=176): return lambda: penned(f, min(P * 1.55, most))
     def level(slope): return s.thick((0, 0), (slope, 1)) * hypot(slope, 1)
     def arcs(x, y, r, *spots, shut=False): run([(x + r * cos(radians(a)), y + r * sin(radians(a)), a + 90, .5523) for a in spots], shut=shut)
     def ring(x, y, r): arcs(x, y, r, 0, 90, 180, 270, shut=True)
@@ -28,8 +28,8 @@ def needs(t):
         long, short = turn(2), turn(4); a, b = level(long), level(short); d = (a + b) / (long + short); low = max(high * .4, d + high * .16); c = b / (1 + short * short) ** .5; u = sin(radians(44)), cos(radians(44))
         left = x - low * short, y + low; poly([(x, y), left, (left[0] + c * u[1], left[1] + c * u[0]), (x - d * short + b, y + d), (x + high * long - a, y + high), (x + high * long, y + high)])
     def cross(x, y, high, slope): d, w = high * slope / 2, level(slope); [poly([(x - e - w / 2, y - high / 2), (x - e + w / 2, y - high / 2), (x + e + w / 2, y + high / 2), (x + e - w / 2, y + high / 2)]) for e in (d, -d)]
-    def task(inside, k): return lambda: (even(lambda: frame(m, 318, 280 - s.V / 2))(), inside and even(inside, k)())
-    size = 560 - 2 * P; room = min(1, size / 406)
+    def task(inside=None): return lambda: (even(lambda: frame(m, 318, 280 - s.V / 2))(), inside and penned(inside, min(P * .78, size * .2)))
+    size = 560 - 2 * P
 
     def square(half, y=355): return lambda: box(m - half, y - half, m + half, y + half)
     def hollow(half, y=355, k=.9): return even(lambda: frame(m, y, half - s.V / 2), k)
@@ -45,7 +45,7 @@ def needs(t):
     def control(): head_up(m, 610, 230)
     def head_up(x, y, r): k = s.V * .7072; path([(x - r, y - r - k), (x, y - k), (x + r, y - r - k)])
     def enter(): g = s.V / 2; path([(g * 2.4, 246), (250, 430), (250, 332), (392, 332), (392, C - g), (580 - g, C - g), (580 - g, 160), (250, 160), (250, 62)], True)
-    def erase(): g = s.V / 2; path([(18 + g * 1.7, 355), (176, 605 - g), (588 - g, 605 - g), (588 - g, 105 + g), (176, 105 + g)], True); penned(lambda: cross(370, 355, 212, 1), s.V * .86)
+    def erase(): g = s.V / 2; path([(18 + g * 1.7, 355), (176, 605 - g), (588 - g, 605 - g), (588 - g, 105 + g), (176, 105 + g)], True); penned(lambda: cross(370, 355, 212, 1), min(s.V * .86, 62))
     def escape(): arcs(340, 300, 250 - s.V / 2, 168, 270, 360, 450, 462); g = s.V / 2; a, b = 24 + g, 672 - g; run([(a, b, -45), (340, 300 + (b - 300) - (340 - a), -45)]); path([(a + 200, b), (a, b), (a, b - 200)])
     def space(): path([(24 + s.V / 2, 90), (24 + s.V / 2, -100 + s.B / 2), (576 - s.V / 2, -100 + s.B / 2), (576 - s.V / 2, 90)])
     def lock(): g = s.V / 2; moved(lambda: path([(196, 186 + g), (196, 380), (24 + g * 2.4, 380), (300, C - g * 1.42), (576 - g * 2.4, 380), (404, 380), (404, 186 + g)], True)); box(196 - g, 0, 404 + g, s.B * 1.2)
@@ -104,8 +104,8 @@ def needs(t):
 
     made = {c: tall(a) for c, a in RAISED.items() if c not in out} | {c: tall(RAISED[a], 323 - SINK) for c, a in SUNK.items()} | {c: parted(*v.split('/')) for c, v in PARTED.items()}
     return made | {
-    '✓': even(lambda: tick(m + 4, 40, 580)), '✔': bold(lambda: tick(m + 4, 30, 600)), '✗': even(lambda: cross(m, 330, 540, turn(4))), '✘': bold(lambda: cross(m, 330, 520, turn(4))), '✕': even(lambda: cross(m, 300, 360, turn(4))), '✖': bold(lambda: cross(m, 300, 350, turn(4))),
-    '☐': task(None, 1), '☑': task(lambda: tick(m + 4, 318 - size * .37, size * .74), .92 * room), '☒': task(lambda: cross(m, 318, size * .6, turn(4)), .92 * room),
+    '✓': even(lambda: tick(m + 4, 40, 580)), '✔': bold(lambda: tick(m + 4, 30, 600)), '✗': even(lambda: cross(m, 330, 540, turn(4))), '✘': bold(lambda: cross(m, 330, 520, turn(4))), '✕': even(lambda: cross(m, 300, 360, turn(4))), '✖': bold(lambda: cross(m, 300, 350, turn(4)), 136),
+    '☐': task(), '☑': task(lambda: tick(m + 4, 318 - size * .37, size * .74)), '☒': task(lambda: cross(m, 318, size * .66, turn(4))),
     '■': square(250), '□': hollow(250), '▪': square(124, 310), '▫': hollow(124, 310, .8), '◆': gem(292), '◇': pale(292), '◦': even(lambda: ring(m, 310, 128 + max(0, P - 88) * .5 - s.V / 2), .8),
     '⌘': even(command, .72), '⌥': even(option), '⌃': even(control), '⏎': even(enter, .8), '⌫': even(erase, .8), '⌦': lambda: mirrored(even(erase, .8)), '⎋': even(escape, .86), '␣': even(space), '⇪': even(lock, .72),
     '₺': lira, '₩': crossed('W', through(452, f=.72), through(306, f=.72), f=.86), '₿': bitcoin, '₸': tenge, '₦': crossed('N', through(432), through(278)), '₵': lambda: (old['C'](), post(322, -84, C + 84, .72)), '₡': lambda: (old['C'](), lean(248, -84, C + 84, .66), lean(400, -84, C + 84, .66)), '₲': lambda: (old['G'](), post(300, -84, C + 84, .72)), '₭': crossed('K', through(328, 4, 596)), '₮': lambda: (old['T'](), *[run([(130, y, 22), (470, y + 340 * turn(2), 22)], cut=(('x', 130), ('x', 470)), f=.78) for y in (196, 336)]), '℮': estimated,

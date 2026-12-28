@@ -1,7 +1,7 @@
 from unicodedata import normalize
 from .lean import FLOOR
 
-UNDER, OGONEK = '\u0326\u0327', '\u0328'
+UNDER, OGONEK = '\u0326\u0327\u0331', '\u0328'
 RAISE = '-–—()[]{}|/\\:·•«»‹›¡¿@<>'
 SCRIPTS = 'languagesystem DFLT dflt;\nlanguagesystem latn dflt;\n' + ''.join(f'languagesystem latn {tongue};\n' for tongue in ('ROM', 'MOL', 'CAT', 'NLD'))
 
@@ -10,12 +10,15 @@ def block(tag, lines): return f'feature {tag} {{\n' + '\n'.join(lines) + f'\n}} 
 def one(names, pairs): return [f'sub {names[a]} by {names[b]};' for a, b in pairs]
 
 def kinds(names):
-    marks = [c for c in names if '\u0300' <= c < '\u0330']
+    marks = [c for c in names if '\u0300' <= c < '\u0332']
     return [c for c in marks if c not in UNDER + OGONEK], [c for c in marks if c in UNDER], [c for c in marks if c == OGONEK]
 
+def soft(names):
+    top, *below = kinds(names); bare = {'i': 'ı', 'і': 'ı', 'j': 'ȷ', 'ј': 'ȷ'}; low = group(names, [m for c in below for m in c]); top = group(names, top); dotted = group(names, bare)
+    return '\n'.join(['lookup bare {', *one(names, bare.items()), '} bare;', 'lookup clawed {', f"sub {names['į']} by {names['ı']} {names[chr(0x328)]};", '} clawed;\n']), [f"sub {dotted}' lookup bare {top};", f"sub {dotted}' lookup bare {low} {top};", f"sub {names['į']}' lookup clawed {top};"]
 def composed(names):
-    top = kinds(names)[0]; whole = [(normalize('NFD', c), c) for c in names if len(c) == 1 and c < 'Ḁ' and len(normalize('NFD', c)) == 2 and all(p in names for p in normalize('NFD', c))]
-    return block('ccmp', ['lookup whole {', *(f'sub {names[b]} {names[m]} by {names[c]};' for (b, m), c in whole), '} whole;', 'lookup dotless {', f"sub [{names['i']} {names['j']}]' {group(names, top)} by [{names['ı']} {names['ȷ']}];", '} dotless;'])
+    whole = [(normalize('NFD', c), c) for c in names if len(c) == 1 and c < 'Ḁ' and len(normalize('NFD', c)) == 2 and all(p in names for p in normalize('NFD', c))]; lookups, dotless = soft(names)
+    return lookups + block('ccmp', ['lookup whole {', *(f'sub {names[b]} {names[m]} by {names[c]};' for (b, m), c in whole), '} whole;', *dotless])
 
 def local(names, dot=None):
     below = one(names, ('ŞȘ', 'şș', 'ŢȚ', 'ţț')); out = [line for tongue in ('ROM', 'MOL') for line in ('script latn;', f'language {tongue};', *below)]
