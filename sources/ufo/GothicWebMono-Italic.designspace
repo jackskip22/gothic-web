@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<designspace format="5.0">
+  <axes>
+    <axis tag="wght" name="Weight" minimum="300" maximum="600" default="400">
+      <map input="300" output="300"/>
+      <map input="400" output="400"/>
+      <map input="500" output="519"/>
+      <map input="600" output="600"/>
+    </axis>
+  </axes>
+  <sources>
+    <source filename="GothicWebMono-Italic-300.ufoz" name="300" familyname="Gothic Web Mono" stylename="Light Italic">
+      <location>
+        <dimension name="Weight" xvalue="300"/>
+      </location>
+    </source>
+    <source filename="GothicWebMono-Italic-400.ufoz" name="400" familyname="Gothic Web Mono" stylename="Italic">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+      </location>
+    </source>
+    <source filename="GothicWebMono-Italic-600.ufoz" name="600" familyname="Gothic Web Mono" stylename="SemiBold Italic">
+      <location>
+        <dimension name="Weight" xvalue="600"/>
+      </location>
+    </source>
+  </sources>
+  <instances>
+    <instance familyname="Gothic Web Mono" stylename="Light Italic" postscriptfontname="GothicWebMono-LightItalic">
+      <location>
+        <dimension name="Weight" xvalue="300"/>
+      </location>
+    </instance>
+    <instance familyname="Gothic Web Mono" stylename="Italic" postscriptfontname="GothicWebMono-Italic">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+      </location>
+    </instance>
+    <instance familyname="Gothic Web Mono" stylename="Medium Italic" postscriptfontname="GothicWebMono-MediumItalic">
+      <location>
+        <dimension name="Weight" xvalue="519"/>
+      </location>
+    </instance>
+    <instance familyname="Gothic Web Mono" stylename="SemiBold Italic" postscriptfontname="GothicWebMono-SemiBoldItalic">
+      <location>
+        <dimension name="Weight" xvalue="600"/>
+      </location>
+    </instance>
+  </instances>
+</designspace>

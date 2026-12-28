@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<designspace format="5.0">
+  <axes>
+    <axis tag="wght" name="Weight" minimum="300" maximum="600" default="400">
+      <map input="300" output="300"/>
+      <map input="400" output="400"/>
+      <map input="500" output="519"/>
+      <map input="600" output="600"/>
+    </axis>
+  </axes>
+  <sources>
+    <source filename="GothicWebMono-300.ufoz" name="300" familyname="Gothic Web Mono" stylename="Light">
+      <location>
+        <dimension name="Weight" xvalue="300"/>
+      </location>
+    </source>
+    <source filename="GothicWebMono-400.ufoz" name="400" familyname="Gothic Web Mono" stylename="Regular">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+      </location>
+    </source>
+    <source filename="GothicWebMono-600.ufoz" name="600" familyname="Gothic Web Mono" stylename="SemiBold">
+      <location>
+        <dimension name="Weight" xvalue="600"/>
+      </location>
+    </source>
+  </sources>
+  <instances>
+    <instance familyname="Gothic Web Mono" stylename="Light" postscriptfontname="GothicWebMono-Light">
+      <location>
+        <dimension name="Weight" xvalue="300"/>
+      </location>
+    </instance>
+    <instance familyname="Gothic Web Mono" stylename="Regular" postscriptfontname="GothicWebMono-Regular">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+      </location>
+    </instance>
+    <instance familyname="Gothic Web Mono" stylename="Medium" postscriptfontname="GothicWebMono-Medium">
+      <location>
+        <dimension name="Weight" xvalue="519"/>
+      </location>
+    </instance>
+    <instance familyname="Gothic Web Mono" stylename="SemiBold" postscriptfontname="GothicWebMono-SemiBold">
+      <location>
+        <dimension name="Weight" xvalue="600"/>
+      </location>
+    </instance>
+  </instances>
+</designspace>

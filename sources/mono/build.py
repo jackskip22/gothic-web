@@ -17,6 +17,7 @@ from make import SLICES, named, overlaps, pages, stat, titled, unhinted
 from . import japanese
 from .features import SCRIPTS, block, capital, composed, local, middle, placed, stacked
 from .lean import STEP
+from .ufo import write
 from .letters import draw
 from .more import HOOKS, LEANT, SPOTS
 from .terminal import BRAILLE, loose as parted
@@ -90,9 +91,9 @@ def masters(sets, italic=False, east=None):
         fb.setupOS2(version=4, sTypoAscender=LINE[0], sTypoDescender=LINE[1], sTypoLineGap=0, usWinAscent=SPARE[0], usWinDescent=SPARE[1], usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=TALL, yStrikeoutPosition=STRIKE[0], yStrikeoutSize=STRIKE[1], fsSelection=0xC0)
         if east: fb.font['OS/2'].xAvgCharWidth = WIDE; fb.font['OS/2'].recalcUnicodeRanges(fb.font)
         fb.font['OS/2'].panose.bFamilyType = 2; fb.font['OS/2'].panose.bProportion = 9; pages(fb.font); unhinted(fb.font)
-        fb.setupPost(isFixedPitch=1, underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800); slanted(fb.font, italic); by = STEP if italic else 0
-        if NEEDS in sets: addOpenTypeFeaturesFromString(fb.font, placed(signs, put, by=by) + capital(signs, lambda c: middle(draw(c, weight)), by=by) + block('ss02', [f"pos {signs[':']}' <0 {35} 0 0> {signs['=']};"]), tables={'GPOS', 'GDEF'}); addOpenTypeFeaturesFromString(fb.font, SCRIPTS + composed(signs) + local(signs) + block('ss01', ['featureNames { name "Braille dots"; };', *(f'sub {signs[chr(c)]} by {parted(c)};' for c in BRAILLE)]), tables={'GSUB', 'name'})
-        yield weight, fb.font
+        fb.setupPost(isFixedPitch=1, underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800); slanted(fb.font, italic); by = STEP if italic else 0; gpos = gsub = ''
+        if NEEDS in sets: gpos = placed(signs, put, by=by) + capital(signs, lambda c: middle(draw(c, weight)), by=by) + block('ss02', [f"pos {signs[':']}' <0 {35} 0 0> {signs['=']};"]); gsub = SCRIPTS + composed(signs) + local(signs) + block('ss01', ['featureNames { name "Braille dots"; };', *(f'sub {signs[chr(c)]} by {parted(c)};' for c in BRAILLE)]); addOpenTypeFeaturesFromString(fb.font, gpos, tables={'GPOS', 'GDEF'}); addOpenTypeFeaturesFromString(fb.font, gsub, tables={'GSUB', 'name'})
+        yield weight, fb.font, gsub + gpos
 
 def fixed(font, weight, style, italic=False):
     out = instancer.instantiateVariableFont(font, {'wght': weight}, inplace=False, overlap=instancer.OverlapMode.KEEP_AND_SET_FLAGS)
@@ -107,10 +108,13 @@ def single(task):
     otf(ttf, drawn, MASTERS, STEPS.get(weight, weight), out / 'fonts/otf' / f'{name}.otf'); small = BytesIO(); fixed(TTFont(BytesIO(latin), recalcTimestamp=False), weight, style, italic).save(small)
     for part, end in PARTS.items(): small.seek(0); cut(TTFont(small, recalcTimestamp=False), out / 'fonts/webfonts' / f'{name}{end}.woff2', [c for c in characters() if script(c) == part], ('*',) if part == 'all' else ('kern',))
 
-def variable(sets=(RANGES, NEEDS, WORLD, TERMINAL, MORE), italic=False, east=None):
+def variable(sets=(RANGES, NEEDS, WORLD, TERMINAL, MORE), italic=False, east=None, to=None):
     doc = DesignSpaceDocument(); axis = AxisDescriptor(); axis.name, axis.tag, axis.minimum, axis.default, axis.maximum = 'Weight', 'wght', ENDS[0], 400, ENDS[1]; axis.map = [(w, STEPS.get(w, w)) for w in WEIGHTS]; doc.addAxis(axis)
-    for weight, font in masters(sets, italic, east): s = SourceDescriptor(); s.font, s.location, s.name = font, {'Weight': weight}, str(weight); doc.addSource(s)
+    for weight, font, features in masters(sets, italic, east):
+        s = SourceDescriptor(); s.font, s.location, s.name = font, {'Weight': weight}, str(weight); s.familyName, s.styleName = FAMILY, styled(WEIGHTS[weight], italic); doc.addSource(s)
+        if to: s.filename = f"{PLAIN}{'-Italic' * italic}-{weight}.ufoz"; write(to / s.filename, font, s.styleName, features)
     for weight, style in WEIGHTS.items(): doc.addInstanceDescriptor(familyName=FAMILY, styleName=styled(style, italic), location={'Weight': STEPS.get(weight, weight)}, postScriptFontName=f'{PLAIN}-{joined(styled(style, italic))}')
+    if to: doc.write(to / f"{PLAIN}{'-Italic' * italic}.designspace")
     font = merge(doc)[0]; stat(font, WEIGHTS, more=[dict(tag='ital', name='Italic', values=[dict(value=1, name='Italic') if italic else dict(value=0, name='Roman', flags=2, linkedValue=1)])]); overlaps(font)
     if italic: font['name'].setName(f'{PLAIN}Italic', 25, 3, 1, 0x409)
     return font
@@ -118,7 +122,7 @@ def variable(sets=(RANGES, NEEDS, WORLD, TERMINAL, MORE), italic=False, east=Non
 def listed(data, to): font = TTFont(BytesIO(data), recalcTimestamp=False); tongues = font['meta'] = newTable('meta'); tongues.data = {'dlng': 'Cyrl, Grek, Latn', 'slng': 'Cyrl, Grek, Latn'}; font.save(to)
 
 def family(out, east, italic=False):
-    file = out / 'fonts/variable' / whole(italic); mark, how_ = ('Italic', 'font-style:italic;') if italic else ('', ''); variable(italic=italic, east=east).save(file); latin = BytesIO(); variable(italic=italic).save(latin); listed(latin.getvalue(), out / 'fonts/google' / whole(italic)); before = BytesIO(); variable((RANGES,), italic).save(before)
+    file = out / 'fonts/variable' / whole(italic); mark, how_ = ('Italic', 'font-style:italic;') if italic else ('', ''); variable(italic=italic, east=east).save(file); latin = BytesIO(); variable(italic=italic, to=out / 'sources/ufo').save(latin); listed(latin.getvalue(), out / 'fonts/google' / whole(italic)); before = BytesIO(); variable((RANGES,), italic).save(before)
     drawn = {chr(c): [draw(chr(c), w, italic=italic) for w in MASTERS] for c in characters() if c not in EMPTY} | {parted(c): [draw(parted(c), w) for w in MASTERS] for c in BRAILLE} | east
     with Pool() as pool: pool.map(single, [(out, w, n, drawn, italic, latin.getvalue()) for w, n in WEIGHTS.items()], 1)
     loose = {ord(c) for c in LETTERS + STRESSED} | {c for c in characters() if c in LOOSE}; signs = set(characters((NEEDS,))) - loose; css = []
@@ -133,6 +137,6 @@ def family(out, east, italic=False):
 def main(out):
     out = Path(out)
     for part in ('google', 'otf', 'ttf', 'variable', 'webfonts'): (out / 'fonts' / part).mkdir(parents=True, exist_ok=True)
-    signs = list(dict.fromkeys(japanese.signs()))
+    (out / 'sources/ufo').mkdir(parents=True, exist_ok=True); signs = list(dict.fromkeys(japanese.signs()))
     with Pool() as pool: east = dict(zip(signs, pool.map(look, signs, 24)))
     return family(out, east) + family(out, east, True) + ["@font-face{font-family:'Gothic Web Mono Fallback';src:local('Courier New'),local('Liberation Mono');size-adjust:99.98%;ascent-override:100.52%;descent-override:29.51%;line-gap-override:0%}"]

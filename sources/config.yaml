@@ -1,0 +1,10 @@
+sources:
+  - ufo/GothicWebMono.designspace
+  - ufo/GothicWebMono-Italic.designspace
+familyName: Gothic Web Mono
+axisOrder:
+  - wght
+  - ital
+buildStatic: false
+buildOTF: false
+buildWebfont: false
