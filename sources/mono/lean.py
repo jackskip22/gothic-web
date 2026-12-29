@@ -8,7 +8,7 @@ T = np.linspace(0, 1, 33)
 
 def circle(ring):
     if len(ring) != 4 or any(len(e) != 4 for e in ring): return None
-    x, y = ([p[i] for e in ring for p in e] for i in (0, 1)); return (min(y) + max(y)) / 2 if abs(max(x) - min(x) - max(y) + min(y)) < .5 else None
+    x, y = ([p[i] for e in ring for p in e] for i in (0, 1)); return (min(y) + max(y)) / 2 if abs(max(x) - min(x) - max(y) + min(y)) < .5 and max(x) - min(x) < 200 else None
 
 def leaned(P, V, B, by=STEP, floor=FLOOR, wide=1):
     spot = lambda p: complex(p[0] * wide + (p[1] - floor) * by, p[1]); out = []

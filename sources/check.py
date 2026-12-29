@@ -13,6 +13,7 @@ from interface.build import letters as interface
 from korean.laws import ALL as KOREAN, drawings, firm, jobs as korean, judged, looked, twins
 from interface.rules import WEIGHTS
 from mono.laws import broken, leaning
+from mono.lean import STEP
 from mono.japanese import CELL, signs as eastern, width
 from mono.laws_japanese import broken as astray, sound as true
 from mono.shaped import accents, shaper
@@ -79,7 +80,8 @@ def joined(fonts, looks):
         bad.extend(faults); kerning.add(('Italic' in path.name, kern)); bad.extend(f'{path.name}: width {c}' for c, w in wide.items() if widths.setdefault(c, w) != w)
     if len(kerning) > len({slant for slant, _ in kerning}): bad.append('kerning differs')
 
-HOOKS = 'ЗЗззЭЭээЄЄєєεες233569CCGSSJ?acce¢¢€€£§§æœç∂₴₴ℇℇ²³³½¾¾ª¿'
+HOOKS = 'ЗЗззεες23369?e£§§æœç∂ℇℇ²³³½¾¾¿'
+CUTS = ((HOOKS, 0, 1), ('ээєє5SSsscc¢¢₴₴', 22.2, 1.5), ('ЭЭЄЄCCGJ€€', 33.3, 1.5))
 
 def bends(pen):
     for name, points in pen.value:
@@ -93,7 +95,7 @@ def bends(pen):
             if now != start: ring.append((now, None, start))
             yield ring
 
-def ends(ring):
+def ends(ring, shear=0):
     for i, (p, c, q) in enumerate(ring):
         a, b = ring[i - 1], ring[(i + 1) % len(ring)]; d = q[0] - p[0], q[1] - p[1]; far = hypot(*d)
         if c or not 40 < far < 170: continue
@@ -101,7 +103,7 @@ def ends(ring):
         if not drop and not (a[1] and b[1]): continue
         u, v = (a[2][0] - (a[1] or a[0])[0], a[2][1] - (a[1] or a[0])[1]), (b[0][0] - (b[1] or b[2])[0], b[0][1] - (b[1] or b[2])[1])
         if not any(u) or not any(v) or u[0] * v[0] + u[1] * v[1] <= 0: continue
-        t = u[0] / hypot(*u) + v[0] / hypot(*v), u[1] / hypot(*u) + v[1] / hypot(*v); yield degrees(atan2(abs(d[1]), abs(d[0]))), degrees(asin(min(1, abs(t[0] * d[1] - t[1] * d[0]) / hypot(*t) / far)))
+        t = u[0] / hypot(*u) + v[0] / hypot(*v), u[1] / hypot(*u) + v[1] / hypot(*v); yield degrees(atan2(abs(d[1]), abs(d[0] - d[1] * shear))), degrees(asin(min(1, abs(t[0] * d[1] - t[1] * d[0]) / hypot(*t) / far)))
 
 def kink(ring, wide=25):
     most = 0
@@ -113,13 +115,13 @@ def kink(ring, wide=25):
     return most
 
 def curved(path):
-    bad = []; font = TTFont(path); shapes, names = font.getGlyphSet(), {c: n for c, n in font.getBestCmap().items() if chr(c) not in hangul}
+    bad = []; font = TTFont(path); shapes, names = font.getGlyphSet(), {c: n for c, n in font.getBestCmap().items() if chr(c) not in hangul}; shear = STEP if 'Italic' in path.name else 0; w = font['OS/2'].usWeightClass
     for code in names:
-        pen = DecomposingRecordingPen(shapes); shapes[names[code]].draw(pen); runs = list(bends(pen))
-        if (off := max((kink(r, 7 if code in east else 25) for r in runs), default=0)) >= 3 and chr(code) not in 'gĝğġģ': bad.append(f'{path.name}: a bend of {off:.1f} in {chr(code)}')
-        if chr(code) not in HOOKS or 'Italic' in path.name and chr(code) in 'aªᵃа': continue
-        level = [square for ring in runs for cut, square in ends(ring) if cut < 1]
-        if len(level) < HOOKS.count(chr(code)): bad.append(f'{path.name}: an end missing or not level in {chr(code)}, {len(level)}')
+        pen = DecomposingRecordingPen(shapes); shapes[names[code]].draw(pen); runs = list(bends(pen)); ch = chr(code)
+        if (off := max((kink(r, 7 if code in east else 25) for r in runs), default=0)) >= 3 and ch not in 'gĝğġģ': bad.append(f'{path.name}: a bend of {off:.1f} in {ch}')
+        for table, want, tol in CUTS:
+            if ch in table and len([1 for ring in runs for cut, _ in ends(ring, shear) if abs(cut - want) < tol]) < table.count(ch): bad.append(f'{path.name}: an end missing or not at {want} in {ch}')
+        if ch in 'aª' and not any(cut < 1 if w <= (400 if ch == 'a' else 300) else 3 < cut < 23 for ring in runs for cut, _ in ends(ring, shear)): bad.append(f'{path.name}: arm end out of range in {ch}')
     bad += [f'{path.name}: {a} is a copy of {b}, not a reference' for a, b in SAME.items() if not font['glyf'][names[ord(a)]].isComposite() or font['glyf'][names[ord(a)]].components[0].glyphName != names[ord(b)]]
     if any(font['hmtx'][n][0] != (0 if c in LOOSE else CELL if c == 0x3000 else width(chr(c)) if c in east else WIDE) for c, n in names.items()) or set(names) != set(characters()) | east | {0x3000}: bad.append(f'{path.name}: another width or other letters')
     return bad + accents(path)

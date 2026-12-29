@@ -80,8 +80,8 @@ def world(t):
 
     @on('ЭэЄє')
     def ee(s, z, c):
-        if c in 'ЭЄ': bitten(s, 42, 558, LOW_, HIGH_, z(506, 504), z(204, 206), CROWN); bar(s, 42 + s.V / 2, z(420, 430), CAP / 2)
-        else: bitten(s, LEFT, RIGHT, -OVER, LOW + OVER, z(370, 368), z(160, 162)); bar(s, LEFT + s.V / 2, z(410, 420), LOW / 2)
+        if c in 'ЭЄ': bitten(s, 42, 558, LOW_, HIGH_, z(528, 526), z(182, 184), CROWN, (33.3, 33.3)); bar(s, 42 + s.V / 2, z(420, 430), CAP / 2)
+        else: bitten(s, LEFT, RIGHT, -OVER, LOW + OVER, z(388, 386), z(142, 144), cut=(22.2, 22.2)); bar(s, LEFT + s.V / 2, z(410, 420), LOW / 2)
         if c in 'Ээ': mirror(s)
     @on('Юю')
     def yu(s, z, c): tall = top(c); a, l = z(28, 18), z(196, 188); s.box(a, 0, a + s.V, tall); whole(s, l, z(584, 592), -OVER if c == 'ю' else LOW_, tall + (OVER if c == 'ю' else 8), CROWN); bar(s, a, l + s.V / 2, tall / 2)

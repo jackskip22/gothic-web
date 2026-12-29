@@ -6,6 +6,8 @@ from .more import more
 from .strokes import ELBOW, LIFT, TALL, strokes
 from .world import SAME
 
+SINK = 5
+
 X, C, A, D, O = (530, 710, 722, -188, 12)
 Q = 0.62
 TILT = 22
@@ -91,8 +93,8 @@ class Pen:
     def box(s, a, b, c, d):
         s.poly([(a, b), (a, d), (c, d), (c, b)])
 
-    def square(s, x, y, a=None):
-        if s.plain:
+    def square(s, x, y, a=None, whole=False):
+        if s.plain or whole or a == s.dot:
             r = (a or s.V * s.more) / 2
             k = r * .5523
             return s.put([[(x + a * r, y + b * r), (x + a * r - b * k, y + b * r + a * k), (x - b * r + a * k, y + a * r + b * k), (x - b * r, y + a * r)] for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))])
@@ -103,10 +105,11 @@ class Pen:
         if s.plain:
             s.square(x, s.V * s.more / 2)
             return s.V * s.more + GAP - 12 * s.q
-        s.square(x, s.dot / 2, s.dot)
-        return s.dot + GAP - 12 * s.q
+        s.square(x, s.dot / 2 - SINK, s.dot)
+        return s.dot - SINK + GAP - 12 * s.q
 
-    dot = property(lambda s: s.V * DOT)
+    dot = property(lambda s: 1.88 * min(s.V, 77))
+    tail = property(lambda s: s.V * (1.44 - .22 * min(1, max(0, (s.V - 77) / 55))))
     def spark(s, x, y): s.gem(x, y, s.V / 2 + 36) if s.plain else s.square(x, y, s.dot)
 
     def gem(s, x, y, h, w=None):
@@ -331,18 +334,18 @@ def _swiss():
         s.P[:] = [[tuple(((600 - x, y) for x, y in k))[::-1] for k in p][::-1] for p in s.P]
 
     def square(s, x, y):
-        s.square(x, y + s.V * (s.more if s.plain else 1) / 2)
+        a = s.V * s.more if s.plain else s.dot; s.square(x, y + a / 2 - SINK * (y == 0 and not s.plain), a)
 
     @on(',')
     def comma(s, q):
-        v, low = s.V / 2, -88 - 12 * q
-        d = (s.V - low) * math.tan(math.radians(TILT))
-        s.poly([(m - v, s.V), (m + v, s.V), (m + v - d, low), (m - v - d, low)])
+        a = s.V if s.plain else s.tail; v, low = a / 2, -88 - 12 * q
+        d = (a - low) * math.tan(math.radians(TILT))
+        s.poly([(m - v, a), (m + v, a), (m + v - d, low), (m - v - d, low)])
 
     @on(';')
     def semi(s, q):
         comma(s, q)
-        square(s, m, X - s.V * (s.more if s.plain else 1))
+        square(s, m, X - (s.V * s.more if s.plain else s.dot))
 
     @on('i')
     def i_(s, q):
@@ -532,7 +535,7 @@ def _swiss():
 
 
     G['.'] = lambda s, q: square(s, 300, 0)
-    G[':'] = lambda s, q: (square(s, 300, 0), square(s, 300, X - s.V * (s.more if s.plain else 1)))
+    G[':'] = lambda s, q: (square(s, 300, 0), square(s, 300, X - (s.V * s.more if s.plain else s.dot)))
     G |= strokes(track)
     return (G, track)
 SWISS, track = _swiss()

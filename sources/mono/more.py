@@ -11,7 +11,7 @@ from .world import SAME
 RISE, HIGH, HOOK = 180, 562, 393
 SPOTS = {'i': 335, 'j': 398, 'J': 468, 'r': 330, 'R': 296, 'h': 142, 'l': 310, 'L': 178, 'D': 284, 'E': 312, 'T': 300, 'd': 300, 'ι': 286}
 HOOKS = {'A': 528, 'a': 520, 'E': 474, 'e': 404, 'I': 420, 'i': 486, 'U': 350, 'u': 473}
-LEANT = {'i': 306, 'a': 288, 'r': 340}, {'a': 484, 'i': 462}
+LEANT = {'i': 306, 'r': 340}, {'i': 462}
 ENDS = {'LEFT': 0, 'RIGHT': 1, 'UP': 2, 'DOWN': 3}
 
 def more(t, w, draw, track):
@@ -43,7 +43,7 @@ def more(t, w, draw, track):
         poly([(x + a, y(b) + dy) for a, b in ((-W, 0), (-W + z, 0), (0, inner), (W - z, 0), (W, 0), (k, H), (-k, H))])
     def wave(x, dy=0): run([(x - 122, 610 + dy, 90), (x - 58, 690 + dy, 0), (x + 58, 632 + dy, 0), (x + 122, 712 + dy, 90)], f=mix(.8, .78))
     def twins(x, dy=0):
-        for a in (-1, 1): gem(x + a * mix(92, 108), 660 + dy, mix(62, 86)) if s.plain else s.square(x + a * mix(92, 108), TALL + dy - s.dot / 2, s.dot)
+        for a in (-1, 1): gem(x + a * mix(92, 108), 660 + dy, mix(62, 86)) if s.plain else s.square(x + a * mix(100, 126), TALL + dy - s.dot / 2, s.dot)
     def dot(x, dy=0): gem(x, 664 + dy, mix(68, 92)) if s.plain else s.square(x, TALL + dy - s.dot / 2, s.dot)
     def level(x, dy=0): bar(658 + dy, x - 130, x + 130, .86)
     def cup(x, dy=0): r = mix(108, 112); run([(x - r, top + dy, -90), (x - r, top - 34 + dy, -90), (x, low + B * .43 + dy, 0), (x + r, top - 34 + dy, 90), (x + r, top + dy, 90)], f=.86)
@@ -116,7 +116,7 @@ def more(t, w, draw, track):
         if ch == 'C':
             r, cut = 139, mix(54, 60); q = lambda R: [(m + (R * R - cut * cut) ** .5, 355 + cut)] + [(m + R * cos(a), 355 + R * sin(a)) for a in [asin(cut / R) + (2 * pi - 2 * asin(cut / R)) * k / 48 for k in range(1, 48)]] + [(m + (R * R - cut * cut) ** .5, 355 - cut)]
             poly(q(r) + q(r - w)[::-1])
-        else: little(ch, m - 300 * .39 + 8, 355 - 355 * .39, .39, 690, 900)
+        else: little(ch, m - 300 * .39 + (8 if ch == 'P' else -8), 355 - 355 * .39, .39, 690, 900)
     def fraction(a, b): return lambda: (little(a, -6, 384, .46, 600, 860), little(b, 330, 0, .46, 600, 860), flat(92, 0, 508, C, mix(.62, .64)))
     def thousand():
         f = mix(.7, .57); around(6, 204, 392, C + O, f); around(196, 394, -O, 318, f); around(398, 596, -O, 318, f); flat(70, 0, 386, C, mix(.74, .68))
@@ -168,7 +168,7 @@ def more(t, w, draw, track):
     'Ø': lambda: (old['O'](), flat(74, -34, 526, C + 34, .7)), 'ø': lambda: (old['o'](), flat(76, -34, 524, X + 34, .7)), 'Þ': lambda: (box(mix(84, 70), 0, mix(84, 70) + V, C), moved(lambda: (old['P'](), s.P.pop(-2)), 0, -141)), 'þ': lambda: (old['p'](), box(mix(72, 60), X - 20, mix(72, 60) + V, C)), 'ß': sharp,
     'đ': lambda: (old['d'](), bar(604, 268, 590, .84)), 'Ħ': lambda: (old['H'](), bar(544, 6, 594, .84)), 'ħ': lambda: (old['h'](), bar(604, 14, 336, .84)), 'Ł': lambda: (old['L'](), line(34, 256, 352, 436, f=.86)), 'ł': lambda: (old['l'](), line(172, 292, 460, 455, f=.86)), 'Ŋ': lambda: eng('N', mix(530, 536)), 'ŋ': lambda: eng('n', 600 - mix(*STEM)),
     'Ŧ': lambda: (old['T'](), bar(330, 116, 484, .86)), 'ŧ': lambda: (old['t'](), bar(268, 74, 450, .86)), '–': lambda: ba(300, 60, 540), '—': lambda: ba(300, 0, 600), '‘': lambda: lifted(0), '’': lambda: raised(0), '‚': old[','], '“': lambda: (lifted(-dl - 14), lifted(dl + 14)), '”': lambda: (raised(-dl - 14), raised(dl + 14)), '„': lambda: (moved(old[','], -dl - 14), moved(old[','], dl + 14)),
-    '†': lambda: (st(m, 0, TALL), ba(X - B / 2, m - TALL + X - B / 2, m + TALL - X + B / 2)), '‡': lambda: (st(m, 0, C), ba(520, 98, 502), ba(190, 98, 502)), '•': lambda: gem(m, 310, mix(132, 168) if s.plain else mix(180, 216)), '…': lambda: [s.square(x, v * (s.more if s.plain else 1)) for x in (104, 300, 496)], '‰': thousand, '′': lambda: flat(264, 470, 344, C + 22, mix(1, 1.06)), '″': lambda: (flat(mix(176, 162), 470, mix(246, 232), C + 22), flat(mix(344, 358), 470, mix(414, 428), C + 22)),
+    '†': lambda: (st(m, 0, TALL), ba(X - B / 2, m - TALL + X - B / 2, m + TALL - X + B / 2)), '‡': lambda: (st(m, 0, C), ba(520, 98, 502), ba(190, 98, 502)), '•': lambda: gem(m, 310, mix(132, 168)) if s.plain else s.square(m, 310, mix(203, 243), True), '…': lambda: [s.square(x, v * s.more) if s.plain else s.square(300 + x * 198, s.dot / 2 - 5, s.dot) for x in ((104, 300, 496) if s.plain else (-1, 0, 1))], '‰': thousand, '′': lambda: flat(264, 470, 344, C + 22, mix(1, 1.06)), '″': lambda: (flat(mix(176, 162), 470, mix(246, 232), C + 22), flat(mix(344, 358), 470, mix(414, 428), C + 22)),
     '‹': lambda: angle(188, 214, 200), '›': lambda: mirrored(out['‹']), '⁄': lambda: flat(74, 0, 526, C), '₪': shekel, '€': euro, '₱': peso, '₴': hryvnia, '₹': rupee, '₽': ruble, 'ℇ': lambda: mirrored(old['3']), '№': number, '℗': lambda: sealed('P'), '™': mark,
     '→': even(right), '←': lambda: mirrored(even(right)), '↑': lambda: spun(even(right), 90, 300, 334), '↓': lambda: spun(even(right), -90, 300, 334), '↔': even(two), '↕': lambda: spun(even(tall), 90, 300, 334), '↗': lambda: spun(even(right), 45, 300, 334), '↖': lambda: spun(even(right), 135, 300, 334), '↘': lambda: spun(even(right), -45, 300, 334), '↙': lambda: spun(even(right), -135, 300, 334),
     '↝': even(ripple, mix(1, .84)), '↩': even(back), '↪': lambda: mirrored(even(back)), '↰': even(lambda: corner(530, 0, 420)), '↱': lambda: mirrored(even(lambda: corner(530, 0, 420))), '↳': lambda: mirrored(even(lambda: corner(530, C, 280))), '↵': even(lambda: corner(530, C, 280)), '↴': even(fall), '⇥': even(stop), '⇤': lambda: mirrored(even(stop)), '⇧': lambda: penned(shift, mix(72, 94)),

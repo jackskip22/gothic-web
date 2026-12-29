@@ -1,4 +1,4 @@
-from math import atan2, cos, degrees, hypot, radians, sin, tan
+from math import asin, atan2, cos, degrees, hypot, radians, sin, tan
 import numpy as np
 from .flow import cubic, flow, places, solve
 from .letters import Pen
@@ -158,6 +158,14 @@ def met(bones):
     for (j, a), (k, b) in zip(bones, bones[1:]):
         if j == k == 'd' and a[2] < a[0] - 5 and b[2] > b[0] + 10 and a[3] > a[1] + 10 and b[3] > b[1] + 5 and 0 < hypot(b[0] - a[2], b[1] - a[3]) < 9: a[2:] = b[:2] = [(a[2] + b[0]) / 2, (a[3] + b[1]) / 2]
 
+def otsu(s, a, b, y, left, low, right, up):
+    s.bar(a, b, y); top, edge, lx, by, rx, uy = s.y(y) - s.B / 2 + 1, s.x(b) + s.V / 2, s.x(left), s.y(low), s.x(right), s.y(up); span, h = rx - lx, top - by
+    rl, rr = min(.25 * h, .30 * span), min(.28 * h, .32 * span, .60 * (uy - by)); cx, cy, x0 = lx + rl, by + rl, edge - s.V
+    for _ in range(12):
+        rad = atan2(cy - top, cx - x0) - asin(rl / hypot(cx - x0, cy - top)); x0 = edge - hypot(s.V * sin(rad), s.B * cos(rad)) / abs(sin(rad)) / 2
+    ang = degrees(rad); px, py = cx + rl * sin(rad), cy - rl * cos(rad); s.held.add(len(s.P))
+    flow(s, [(x0, top, ang), (px, py, ang), (lx, cy, -90), (cx, by, 0), (rx - rr, by, 0), (rx, by + rr, 90), (rx, uy, 90)], (1, 1))
+
 def boned(s, row):
     bones = [(bone[0], [float(n) for n in bone[1:].split(',')]) for bone in row.split(';')]
     bones = [(kind, [*sorted(v[:2]), *v[2:]]) if kind in 'bk' else ('b', [*sorted((v[0], v[2])), (v[1] + v[3]) / 2]) if kind == 'd' and abs(v[3] - v[1]) < .06 * abs(v[2] - v[0]) else (kind, v) for kind, v in bones]; sprung(bones); met(bones); bars = [v for kind, v in bones if kind in 'bk']; posts = [(x, v[1], v[2]) for kind, v in bones if kind in 'ph' for x in v[:1]] + [(x, v[2], v[3]) for kind, v in bones if kind == 'q' for x in v[:2]]
@@ -178,3 +186,4 @@ def boned(s, row):
         if kind == 'r': s.roof(*v)
         if kind == 'q': s.frame(*v)
         if kind == 's': x, y, to, low = v; s.c([(x, y, -90), (to, low, -33)], 'yx')
+        if kind == 'z': otsu(s, *v)

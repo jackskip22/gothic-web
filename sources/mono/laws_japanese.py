@@ -54,10 +54,16 @@ def broken():
         r = arc(japanese.draw(c, 400)[{'フ': 1, 'ワ': 2, 'ラ': 2, 'ノ': 0, 'メ': 0, 'ヲ': 2}[c]])
         if abs(r / arc(latin('7', 400)[1]) - 1) > .04: out.append(f'{c} has not the arc of the 7')
     for w in (300, 400, 600):
-        for c in '・犬国道':
-            pen = drawn(c, w); a = min((size(r) for r in pen.P if all(len(q) == 2 for q in r)), key=lambda q: q[0] + q[1])
-            wide = 1.6 if c == '・' else 1.14
-            if max(abs(v / pen.V - wide) for v in a) > .02: out.append(f'the dot of {c} is no square of {wide} strokes at {w}, {a[0]:.0f} by {a[1]:.0f}')
+        pen = drawn('・', w); a = min((size(r) for r in pen.P if all(len(q) == 2 for q in r)), key=lambda q: q[0] + q[1])
+        if max(abs(v / pen.V - 1.6) for v in a) > .02: out.append(f'the dot of ・ is no square of 1.6 strokes at {w}, {a[0]:.0f} by {a[1]:.0f}')
+        for c in '犬国道':
+            pen = drawn(c, w)
+            i, r = min(((i, r) for i, r in enumerate(pen.P) if len(r) == 4 and all(len(q) == 2 for q in r) and not Stroke(r, pen.V).plain and sum(abs(q[1][0] - q[0][0]) < .5 for q in r) == 2), key=lambda q: sum(size(q[1])))
+            edges = [(q[1][0] - q[0][0], q[1][1] - q[0][1]) for q in r]; cut, run = [e for e in edges if abs(e[0]) < .5], [e for e in edges if abs(e[0]) >= .5]
+            air = shape([r]).distance(shape([q for j, q in enumerate(pen.P) if j != i])) / pen.V; need = .62 if w <= 400 else .4
+            if len(cut) != 2 or len(run) != 2 or run[0][0] * run[0][1] >= 0 or abs(degrees(atan2(abs(run[0][0]), abs(run[0][1]))) - 55) > .5: out.append(f'the stroke of {c} has wrong angle or cut at {w}')
+            elif not 2.2 <= hypot(*run[0]) / pen.V <= 3.8 or hypot(*run[0]) < 160: out.append(f'the stroke of {c} has length {hypot(*run[0]):.0f} at {w}')
+            elif air < need: out.append(f'the stroke of {c} has only {air:.2f} strokes of air at {w}')
         for c in 'アフ一日ロ' if w < 600 else 'アフ一':
             V = drawn(c, w).V
             if abs(V - Pen(w).V) > .1: out.append(f'{c} has a stroke of {V:.0f} at {w}')
