@@ -35,7 +35,7 @@ def lettered(otf, ttf):
 
 
 def one(job):
-    path, family = job; font = TTFont(path, recalcTimestamp=False); extended(font, family, MADE[family], None if 'fvar' in font else WEIGHTS[path.stem.split('-')[1].removesuffix('Italic') or 'Regular'], **AXES[family]); based(font); whole = 'variable' in path.parts or family not in ('GothicWeb', 'GothicWebMono'); font.save(path); out = None
+    path, family = job; font = TTFont(path, recalcTimestamp=False); None if family == 'GothicWeb' else extended(font, family, MADE[family], None if 'fvar' in font else WEIGHTS[path.stem.split('-')[1].removesuffix('Italic') or 'Regular'], **AXES[family]); based(font); whole = 'variable' in path.parts or family not in ('GothicWeb', 'GothicWebMono'); font.save(path); out = None
     if whole and 'Italic' not in path.stem: data = BytesIO(); small(TTFont(path, recalcTimestamp=False), [ord(c) for s in slices().values() for c in s]).save(data); out = family, data.getvalue()
     if (otf := path.parents[1] / 'otf' / f'{path.stem}.otf').exists(): lettered(otf, path)
     return out
@@ -52,4 +52,4 @@ def main(out, css):
     global MADE, AXES
     out = Path(out); MADE = families(); AXES = {f: axes(out, f) for f in MADE}; jobs = [(p, p.stem.split('[')[0].split('-')[0]) for p in sorted([*(out / 'fonts/ttf').glob('*.ttf'), *(out / 'fonts/variable').glob('*.ttf')], key=lambda p: -p.stat().st_size)]
     with Pool(4) as pool: bases = dict(filter(None, pool.imap_unordered(one, jobs, 1))); pool.map(cut, [(bases[f], [ord(c) for c in signs], out / 'fonts/webfonts' / f'{f}-{piece}.woff2') for f in bases for piece, signs in slices().items()], 1)
-    return css[:-1] + [r for f in MADE for r in rules(f)] + css[-1:]
+    return css[:-1] + [r for f in [*MADE, 'GothicWeb'] for r in rules(f)] + css[-1:]

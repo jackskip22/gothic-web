@@ -1,4 +1,5 @@
 from math import hypot
+from .shared import DRAWN_IN
 from .strokes import CAP, DEEP, ELBOW, LOW, PARTS as part, TALL
 
 UPRIGHT = set(map(chr, range(0x2190, 0x2200))) | set(map(chr, (*range(0x2500, 0x2600), *range(0x2300, 0x2430), *range(0x2600, 0x27c0), *range(0x2800, 0x2900), *range(0xe0a0, 0xe0c0)))) | set('∀∃∅∈∉∋∘∝∠∥∧∨∩∪∴∵⊂⊃⊆⊇⊥')
@@ -13,6 +14,7 @@ def r_(s, z):
     s.put([[(x, y), (x, y + 1)], q((x, y + 1), (m, LOW), s.round), [(m, LOW), (arm, LOW)], [(arm, LOW), (arm, LOW - s.B)], [(arm, LOW - s.B), (m, LOW - s.B)], back(q((x + s.V, y), (m, LOW - s.B), s.round)), [(x + s.V, y), (x, y)]])
 def z_(s, z, c='z'):
     top, l, r = (LOW, z(80, 66), z(520, 534)) if c == 'z' else (CAP, z(56, 48), z(544, 552)); w, B = s.V, s.B
-    for _ in range(8): dx = r - l - w; w = s.thick((0, 0), (dx, top - 2 * B)) * hypot(dx, top - 2 * B) / (top - 2 * B)
-    s.poly([(l, 0), (l, B), (r - w, top - B), (l, top - B), (l, top), (r, top), (r, top - B), (l + w, B), (r, B), (r, 0)])
+    a, b = DRAWN_IN if c == 'Z' else (0, 0); u, v = l + a, r - b
+    for _ in range(8): dx = v - l - w; w = s.thick((0, 0), (dx, top - 2 * B)) * hypot(dx, top - 2 * B) / (top - 2 * B)
+    s.poly([(l, 0), (l, B), (v - w, top - B), (u, top - B), (u, top), (v, top), (v, top - B), (l + w, B), (r, B), (r, 0)])
 FORMS = dict(f=f_, i=i_, r=r_, z=z_, Z=lambda s, z: z_(s, z, 'Z'))

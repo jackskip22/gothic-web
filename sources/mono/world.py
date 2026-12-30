@@ -1,15 +1,16 @@
 from math import radians, sin
 from .flow import flow
+from . import shared
 
 SAME = dict(zip('АВЕКМНОРСТХЅІЈЇЁЀаеорсухѕіјїёѐћұΑΒΕΖΗΙΚΜΝΟΡΤΥΧΪΫΓΠΦονόφγκμ΄ΔүҮһә', 'ABEKMHOPCTXSIJÏËÈaeopcyxsijïëèħұABEZHIKMNOPTYXÏŸГПФovóфүкµ´∆үYhә'))
 SAME = {a: b for a, b in SAME.items() if a != b} | {'\u0387': '\xb7', 'ʼ': '’'}
 STRESSED = 'аеиоуыэюяіїєАЕИОУЫЭЮЯІЇЄ'
 def script(c): return 'greek' if 0x370 <= c < 0x400 else 'cyrillic' if 0x400 <= c < 0x530 else 'terminal' if 0x2800 <= c < 0x2900 or 0xe0a0 <= c < 0xe0c0 else 'all'
-CAP, LOW, TALL, DEEP, OVER, MID, WAIST, TAIL = 710, 530, 737, -176, 6, 300, 370, -132
+CAP, LOW, TALL, DEEP, OVER, MID, WAIST, TAIL = 710, 530, 737, -176, 14, 300, 370, -132
 THIN = {**dict.fromkeys('ЖЮЫФЉЊΨ', (.97, .87)), **dict.fromkeys('ЯЂЋ', (.98, .93)), **dict.fromkeys('вя', (.98, .95)), **dict.fromkeys('ШЩжюыфљњψω', (.95, .84)), **dict.fromkeys('шщ', (.93, .82))}
 
 def world(t):
-    on, bar, post, oval, whole, bitten, lobe, stand, mirror, cup, bows, till, back, ends, across, fork, slant = (getattr(t, n) for n in 'on bar post oval whole bitten lobe stand mirror cup bows till back ends across fork limb'.split())
+    on, bar, post, oval, whole, bitten, lobe, stand, mirror, cup, bows, till, back, ends, across, fork, slant, leg = (getattr(t, n) for n in 'on bar post oval whole bitten lobe stand mirror cup bows till back ends across fork limb leg'.split())
     LEFT, RIGHT, HIGH_, LOW_, CROWN, STEM, ELBOW, TILT, turn, G = t.LEFT, t.RIGHT, t.HIGH_, t.LOW_, t.CROWN, t.STEM, t.ELBOW, t.TILT, t.turn, t.G
     t.PEN.update(THIN)
     top = lambda c: CAP if c.isupper() else LOW
@@ -80,8 +81,8 @@ def world(t):
 
     @on('ЭэЄє')
     def ee(s, z, c):
-        if c in 'ЭЄ': bitten(s, 42, 558, LOW_, HIGH_, z(528, 526), z(182, 184), CROWN, (33.3, 33.3)); bar(s, 42 + s.V / 2, z(420, 430), CAP / 2)
-        else: bitten(s, LEFT, RIGHT, -OVER, LOW + OVER, z(388, 386), z(142, 144), cut=(22.2, 22.2)); bar(s, LEFT + s.V / 2, z(410, 420), LOW / 2)
+        if c in 'ЭЄ': bitten(s, 42, 558, LOW_, HIGH_, z(528, 526), z(182, 184), CROWN, (shared.OPEN, shared.OPEN)); bar(s, 42 + s.V / 2, z(420, 430), CAP / 2)
+        else: bitten(s, LEFT, RIGHT, -OVER, LOW + OVER, z(388, 386), z(142, 144), cut=(shared.CUT, shared.CUT)); bar(s, LEFT + s.V / 2, z(410, 420), LOW / 2)
         if c in 'Ээ': mirror(s)
     @on('Юю')
     def yu(s, z, c): tall = top(c); a, l = z(28, 18), z(196, 188); s.box(a, 0, a + s.V, tall); whole(s, l, z(584, 592), -OVER if c == 'ю' else LOW_, tall + (OVER if c == 'ю' else 8), CROWN); bar(s, a, l + s.V / 2, tall / 2)
@@ -96,8 +97,8 @@ def world(t):
 
     @on('Яя')
     def ya(s, z, c):
-        big = c == 'Я'; l, r, hip = z(84, 70), z(552, 558) if big else z(536, 544), 318 if big else 222; s.box(l, 0, l + s.V, top(c)); lobe(s, l, r, hip - s.B / 2, top(c))
-        lean = .55 if big else .8; x = z(556, 566) - across(s, lean, 1) / 2; s.slant(x, 0, x - hip * lean, hip); mirror(s)
+        if c == 'Я': G['R'](s, s.q); return mirror(s)
+        l, r, hip = z(84, 70), z(536, 544), 222; s.box(l, 0, l + s.V, LOW); lobe(s, l, r, hip - s.B / 2, LOW); leg(s, l, r, hip); mirror(s)
 
     @on('ЂЋђ')
     def dje(s, z, c):
@@ -155,7 +156,7 @@ def world(t):
     def eta(s, z, c): l = z(*STEM); s.box(l, 0, l + s.V, LOW); stand(s, l, 600 - l, LOW, DEEP)
     @on('λ')
     def lam(s, z, c):
-        slope = z(TILT, turn(1.8)); w = across(s, slope, 1); b = MID - 20; s.slant(b - (TALL - LOW) * slope, TALL, b + LOW * slope, 0); s.slant(b - (LOW - 60) * slope + 60 * slope, 0, b + 30 * slope, LOW - 30)
+        slope = z(TILT, turn(1.8)); w = across(s, slope, 1); b = MID - 20; s.slant(b - (TALL - LOW) * slope, TALL, b + LOW * slope, 0); way = (LOW - 90) * slope / (LOW - 30); half, x = across(s, way, 1) / 2, b - (LOW - 120) * slope; ends_ = [(b + (LOW - y) * slope, y) for d in (half, -half) for y in [(b + LOW * slope - x - d) / (way + slope)]]; s.poly([(x - half, 0), (x + half, 0), *ends_])
     @on('π')
     def pi_(s, z, c): bar(s, 24, 576, LOW - s.B / 2); [post(s, x, 0, LOW) for x in (z(160, 156), z(440, 444))]
     @on('τ')

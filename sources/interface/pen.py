@@ -1,5 +1,5 @@
 from math import hypot
-from .rules import AIR, FACE, FEW, FOOT, GRID, LATIN, LEAN, MARK, PEN, PUNCH, SLANT, STEEP, TALL, THIN, WHITE
+from .rules import AIR, BOLD, FACE, FEW, FOOT, GRID, LATIN, LEAN, MARK, PEN, PUNCH, SLANT, STEEP, THIN
 
 def segments(lines): return [(a, b) for line in lines for a, b in zip(line, line[1:]) if a != b]
 
@@ -23,10 +23,9 @@ def crowd(lines, box, axis):
 def nib(lines, box, weight, ease=(1, 1)):
     out = []
     for axis in (0, 1):
-        full, gap = pen(box, weight)[axis], crowd(lines, box, axis); least = pen(box, 300)[axis] * .72; most = 999
-        if gap: share = gap / GRID; size = box[axis + 2] - box[axis]; full = min(full, share * size / (AIR[THIN[weight]] + 1 + share)); most = (share * size - WHITE) / (1 + share)
-        if weight == 900 and box == FACE: out.append(max(min(full * ease[axis], most, 999 if axis == 0 else TALL), least))
-        else: out.append(max(full * ease[axis], pen(box, 300)[axis]) if weight == 900 else max(full, least))
+        full, gap = pen(box, weight)[axis], crowd(lines, box, axis); least = pen(box, 300)[axis] * .72
+        if gap: share = gap / GRID; size = box[axis + 2] - box[axis]; full = min(full, share * size / (AIR[THIN[weight]] + 1 + share))
+        out.append(max(full * ease[axis], pen(box, 300)[axis]) if weight == 900 else max(full, least))
     return out
 
 def place(box, w, h):
@@ -41,22 +40,40 @@ def touches(p, a, b):
     dx, dy = b[0] - a[0], b[1] - a[1]; far = hypot(dx, dy); k = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / far / far
     return -.02 <= k <= 1.02 and abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / far < 1.6
 
-def draw(lines, box, weight, ease=(1, 1)):
-    marks = [line[1:] for line in lines if line[0] in MARK]; pens = [MARK[line[0]] for line in lines if line[0] in MARK]; lines = [line for line in lines if line[0] not in MARK]
-    own = ease if isinstance(ease, list) and weight == 900 else None; few = box == FACE and len(segments(lines)) <= FEW; width, high = nib(lines, box, weight, (1, 1) if isinstance(ease, list) else ease); strokes = []
+def inside(s, end, strokes):
+    p, back = s['at'][end], s['at'][1 - end]
+    for o in strokes:
+        (x, y), (dx, dy) = o['at'][0], o['way']; off = [(q[0] - x) * dy - (q[1] - y) * dx for q in (p, back)]; along = (p[0] - x) * dx + (p[1] - y) * dy
+        if o['line'] != s['line'] and off[0] * off[1] > 0 and abs(off[0]) < min(.9 * o['w'], abs(off[1])) and 0 < along < hypot(o['at'][1][0] - x, o['at'][1][1] - y) and abs(s['way'][0] * dy - s['way'][1] * dx) > .3: return o
+
+def mate(s, end, strokes):
+    g, mine = s['grid'][end], s['way'] if end else (-s['way'][0], -s['way'][1])
+    for o in strokes:
+        for k, q in enumerate(o['grid']):
+            if o['line'] != s['line'] and o['sort'] == s['sort'] and hypot(q[0] - g[0], q[1] - g[1]) < .8 and not any(t['line'] == o['line'] and t is not o and q in t['grid'] for t in strokes):
+                theirs = (-o['way'][0], -o['way'][1]) if k == 0 else o['way']; back = mine[0] - theirs[0], mine[1] - theirs[1]
+                if mine[0] * theirs[0] + mine[1] * theirs[1] > 0: return (-(mine[1] + theirs[1]), mine[0] + theirs[0])
+                return back
+    for o in strokes if sum(t['line'] == s['line'] for t in strokes) == 1 else ():
+        if o['line'] != s['line'] and o['sort'] == s['sort'] and touches(g, *o['grid']) and abs(s['way'][0] * o['way'][1] - s['way'][1] * o['way'][0]) > .3: return o['way']
+
+def draw(lines, box, weight, ease=(1, 1), like=None, cut=None):
+    like, cut = like or lines, cut or box; like = [line for line in like if line[0] not in MARK] + [line[1:] for line in like if line[0] in MARK]
+    marks = [line[1:] for line in lines if line[0] in MARK]; pens = [(BOLD[weight][line[0]],) * 2 if weight in BOLD and box[1] != FOOT else MARK[line[0]][THIN[weight]] for line in lines if line[0] in MARK]; lines = [line for line in lines if line[0] not in MARK]
+    own = ease if isinstance(ease, list) and weight in BOLD else None; few = box == FACE and len(segments(lines)) <= FEW; width, high = (0, 0) if own is not None else nib(lines, box, weight, ease); strokes = []
     for n, line in enumerate(lines + marks):
-        w, h = [a * b for a, b in zip(pen(box, weight), pens[n - len(lines)][THIN[weight]])] if n >= len(lines) else own[n] if own else (width, high)
+        w, h = [a * b for a, b in zip(pen(box, weight), pens[n - len(lines)])] if n >= len(lines) else own[n] if own is not None else (width, high)
         spot = place(box, w, h)
         for k, (a, b) in enumerate(zip(line, line[1:])):
-            sort = kind(a, b, box); start, end = spot(a), spot(b)
+            sort = kind(*like[n][k:k + 2], cut); start, end = spot(a), spot(b)
             for q, near in ((k - 1, 'start'), (k + 1, 'end')):
-                if sort == 'post' and 0 <= q < len(line) - 1 and kind(line[q], line[q + 1], box) == 'post' and (b[1] - a[1]) * (line[q + 1][1] - line[q][1]) < 0:
+                if sort == 'post' and 0 <= q < len(line) - 1 and kind(*like[n][q:q + 2], cut) == 'post' and (b[1] - a[1]) * (line[q + 1][1] - line[q][1]) < 0:
                     if near == 'start': start = start[0], start[1] + (h / 2 if b[1] > a[1] else -h / 2)
                     else: end = end[0], end[1] + (-h / 2 if b[1] > a[1] else h / 2)
             dx, dy = end[0] - start[0], end[1] - start[1]; far = hypot(dx, dy)
             thick = (w * dy * dy + h * dx * dx) / far / far
             if few and sort == 'post': thick += PUNCH * (w - h) * dx * dx / far / far
-            half = min(thick * far / abs(dy), w * 1.3) / 2 if sort == 'post' else thick * far / abs(dx) / 2
+            half = min(thick * far / abs(dy), w * (9 if own else 1.3)) / 2 if sort == 'post' else thick * far / abs(dx) / 2
             strokes.append(dict(line=n, k=k, grid=(a, b), at=(start, end), way=(dx / far, dy / far), sort=sort, half=half, w=w, h=h))
     out = []
     for s in strokes:
@@ -83,6 +100,9 @@ def draw(lines, box, weight, ease=(1, 1)):
                         shift = (other['half'], 0) if other['sort'] == 'post' else (0, other['half']); q = other['at'][0]
                         joint = [meet(side, s['way'], (q[0] + sign * shift[0], q[1] + sign * shift[1]), other['way']) for side, sign in ((one, -1), (two, 1))]
                         if all(j and hypot(j[0] - p[0], j[1] - p[1]) < 1.6 * max(s['half'], other['half']) for j in joint): ends.append(tuple(joint)); continue
+            if cap is None and own and s['line'] < len(lines) and (way := mate(s, end, strokes)): cap = p, way
+            if cap is None and own and s['line'] < len(lines) and (o := inside(s, end, strokes)):
+                if all(hypot(j[0] - p[0], j[1] - p[1]) < 2.4 * s['half'] for j in (meet(one, s['way'], o['at'][0], o['way']), meet(two, s['way'], o['at'][0], o['way']))): cap = o['at'][0], o['way']
             if cap is None:
                 reach = 0 if turned else s['h'] / 2 if s['sort'] == 'post' else 0 if abs(s['way'][1]) > .24 and abs(s['grid'][end][1] - 50) > 40 else s['w'] / 2
                 sign = 1 if (out_way[1] if s['sort'] == 'post' else out_way[0]) > 0 else -1

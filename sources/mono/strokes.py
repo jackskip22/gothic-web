@@ -1,6 +1,7 @@
 from math import atan2, cos, degrees, hypot, radians, sin, tan
 from types import SimpleNamespace
 from .flow import flow, places, solve
+from . import shared
 from .world import world
 
 CAP, LOW, DEEP, OVER, MID, WAIST, HIP, AXIS = 710, 530, -188, 14, 300, 370, 320, 300
@@ -49,7 +50,7 @@ def strokes(track):
 
     CROWN, SIDE = .62, 244; PACE = LOW / 2 / SIDE
 
-    LEFT, RIGHT, HIGH_, LOW_, STOP, OPEN = MID - SIDE, MID + SIDE, CAP + 8, -8, 160, 33.3
+    LEFT, RIGHT, HIGH_, LOW_, STOP, OPEN = MID - SIDE, MID + SIDE, CAP + 8, -8, 160, shared.OPEN
 
     def split(c, t):
         a = [c]
@@ -125,10 +126,10 @@ def strokes(track):
 
     @on('M')
     def M_(s, z, c):
-        l, r = z(56, 42), 600 - z(56, 42); flat, T, foot, half, lean = .74 * s.V, .92 * s.V, CAP / 6, (r - l) / 2, .4
+        V = s.V / min(1, z(*PEN['M'])); l, r = z(56, 42), 600 - z(56, 42); flat, T, foot, half, lean = .74 * s.V, .92 * s.V, CAP * shared.FOOT, (r - l) / 2, .4
         for _ in range(40): h = T * hypot(1, lean); lean = (half - 1.5 * flat + h) / (CAP - foot)
-        up = CAP - ((s.V + h) / 2 - flat) / lean; s.box(l, 0, l + s.V, up); s.box(r - s.V, 0, r, up); P = [(l, CAP - (h - flat) / lean), (l, CAP), (l + flat, CAP)]
-        s.poly([*P, (MID, CAP - (half - flat) / lean), *[(600 - x, y) for x, y in P[::-1]], (MID + flat / 2, foot), (MID - flat / 2, foot)])
+        inner = CAP - (h - flat + V) / lean
+        s.poly([(l, 0), (l, CAP), (l + flat, CAP), (MID, CAP - (half - flat) / lean), (r - flat, CAP), (r, CAP), (r, 0), (r - V, 0), (r - V, inner), (MID + flat / 2, foot), (MID - flat / 2, foot), (l + V, inner), (l + V, 0)])
 
     @on('NИи')
     def N_(s, z, c):
@@ -143,7 +144,7 @@ def strokes(track):
         for x in (e + s.V / 2, 600 - e - s.V / 2): post(s, x, 0, tall)
 
     @on('K')
-    def K_(s, z, c): e = z(64, 46); post(s, e + s.V / 2, 0, CAP); fork(s, e, CAP, turn(3.5), z(552, 574), z(562, 594))
+    def K_(s, z, c): e, foot = z(64, 46), z(562, 594); post(s, e + s.V / 2, 0, CAP); fork(s, e, CAP, turn(3.5), e + (foot - e) / shared.BASIS, foot)
 
     @on('k')
     def k_(s, z, c): e = z(*STEM); post(s, e + s.V / 2, 0, TALL); fork(s, e, LOW, turn(4), z(546, 572), z(560, 588))
@@ -167,9 +168,9 @@ def strokes(track):
 
     @on('Zz')
     def Z_(s, z, c):
-        tall, e = (CAP, z(LEFT, 48)) if c == 'Z' else (LOW, z(80, 66)); w = s.V
-        for _ in range(8): w = across(s, 600 - 2 * e - w, tall - 2 * s.B)
-        bar(s, e, 600 - e, tall - s.B / 2); bar(s, e, 600 - e, s.B / 2); s.slant(e + w / 2, s.B - 1, 600 - e - w / 2, tall - s.B + 1)
+        tall, e, (a, b) = (CAP, z(LEFT, 48), shared.DRAWN_IN) if c == 'Z' else (LOW, z(80, 66), (0, 0)); w = s.V; top = 600 - e - b
+        for _ in range(8): w = across(s, top - e - w, tall - 2 * s.B)
+        bar(s, e + a, top, tall - s.B / 2); bar(s, e, 600 - e, s.B / 2); s.slant(e + w / 2, s.B - 1, top - w / 2, tall - s.B + 1)
 
     @on('EFLГг')
     def E_(s, z, c):
@@ -185,7 +186,7 @@ def strokes(track):
 
     @on('1')
     def one(s, z, c):
-        x, d = z(322, 318), 103; left = x - s.V / 2; post(s, x, 0, CAP); bar(s, LEFT, RIGHT, s.B / 2); s.box(z(88, 78), CAP - d - s.B, x, CAP - d)
+        x, d = z(322, 318), 103; left = x - s.V / 2; post(s, x, 0, CAP); bar(s, z(88, 78), RIGHT, s.B / 2); s.box(z(88, 78), CAP - d - s.B, x, CAP - d)
         s.put([quarter((left, CAP), (left - 111, CAP - d), .8), [(left - 111, CAP - d), (left + 1, CAP - d)], [(left + 1, CAP - d), (left + 1, CAP)], [(left + 1, CAP), (left, CAP)]])
 
     def arc(s, lean, tall): long = lambda n, h: h / cos(radians(11 * n)); d = long(lean, tall) / long(2, CAP - s.B + 1); return turn(lean + d), turn(lean - d), 11 * (lean + d), 11 * (lean - d), tall * turn(lean)
@@ -261,7 +262,7 @@ def strokes(track):
         return right, k, [(k - left - 11 - v, high, FALL), (None, LOW + OVER - b, 180), (k - right + v, None, -90), (300, 267, -11), (k - left - v, None, -90), (None, b - OVER, 180), (k - right - 14 + v, LOW - high, FALL)]
     def armed(R, V, t):
         if t <= 0: return R
-        (xo, _), (xi, _) = R[-1][1], R[-1][0]; (xt, yt), (xm, ym) = R[0][-1], R[-2][0]; lean = radians(22.2); o = xo + 6, max(398 + V * sin(lean) / 2, 366 + V * sin(lean)); n = o[0] + V * cos(lean), o[1] - V * sin(lean); a, b, q = (yt - o[1]) * tan(lean), (ym - n[1]) * tan(lean), .6
+        (xo, _), (xi, _) = R[-1][1], R[-1][0]; (xt, yt), (xm, ym) = R[0][-1], R[-2][0]; lean = radians(shared.CUT); o = xo + 6, max(398 + V * sin(lean) / 2, 366 + V * sin(lean)); n = o[0] + V * cos(lean), o[1] - V * sin(lean); a, b, q = (yt - o[1]) * tan(lean), (ym - n[1]) * tan(lean), .6
         N = [[o, (o[0] + a * q, o[1] + (yt - o[1]) * q), (xt - (xt - o[0] - a) * q, yt), (xt, yt)], *R[1:-2], [(xm, ym), (xm - (xm - n[0] - b) * q, ym), (n[0] + b * q, n[1] + (ym - n[1]) * q), n], [n, o]]
         return [[tuple(p + (q - p) * t for p, q in zip(u, v)) for u, v in zip(e, f, strict=True)] for e, f in zip(R, N, strict=True)]
     @on('a')
@@ -270,7 +271,7 @@ def strokes(track):
 
     @on('s')
     def s_(s, z, c):
-        v, b = ends(s); cut = 90 + 22.2; left, right = z(74, 62) + v, z(520, 536) - v
+        v, b = ends(s); cut = 90 + shared.CUT; left, right = z(74, 62) + v, z(520, 536) - v
         flow(s, [(z(476, 482), z(399, 393), cut), (z(306, 308), LOW + OVER - b, 180), (left + z(32, 26), z(392, 388), -90), (z(300, 302), z(272, 272), None), (right, z(146, 150), -90), (z(304, 304), b - OVER, 180), (z(108, 108), z(133, 141), cut)], (0, 0))
     @on('§')
     def section(s, z, c):
@@ -281,21 +282,21 @@ def strokes(track):
     def swapped(n): return [(None if x is None else 600 - x, y, 180 - a) for x, y, a in n]
     @on('S$')
     def S_(s, z, c):
-        v, b = ends(s); cut = 90 + 22.2; flow(s, [(z(478, 470), z(543, 530), cut), (z(282, 285), HIGH_ - b, 180), (z(70, 58) + v, z(529, 522), -90), (z(291, 294), z(366, 363), None), (z(540, 552) - v, z(185, 192), -90), (306, LOW_ + b, 180), (z(82, 98), z(182, 191), cut)], (0, 0))
+        v, b = ends(s); cut = 90 + shared.CUT; flow(s, [(z(478, 470), z(543, 530), cut), (z(282, 285), HIGH_ - b, 180), (z(70, 58) + v, z(529, 522), -90), (z(291, 294), z(366, 363), None), (z(540, 552) - v, z(185, 192), -90), (306, LOW_ + b, 180), (z(82, 98), z(182, 191), cut)], (0, 0))
         if c == '$': s.P[:] = [[tuple((x, 355 + (y - 355) * .94) for x, y in k) for k in p] for p in s.P]; s.box(300 - v, -86, 300 + v, 796)
 
     @on('o')
     def o_(s, z, c): whole(s, LEFT, RIGHT, -OVER, LOW + OVER)
     @on('c')
-    def c_(s, z, c): bitten(s, LEFT, RIGHT, -OVER, LOW + OVER, z(388, 386), z(142, 144), cut=(22.2, 22.2))
+    def c_(s, z, c): bitten(s, LEFT, RIGHT, -OVER, LOW + OVER, z(388, 386), z(142, 144), cut=(shared.CUT, shared.CUT))
     @on('e')
     def e_(s, z, c): y = min(263, round(z(278, 275) - s.B / 2)); bitten(s, LEFT, RIGHT, -OVER, LOW + OVER, y, z(160, 162)); s.box(LEFT + s.V / 2, y, RIGHT - s.V / 2, y + s.B)
     @on('OQ0')
     def O_(s, z, c):
         if c != '0' or s.plain: l = LEFT if c == '0' else 42; whole(s, l, 600 - l, LOW_, HIGH_, CROWN)
-        else: l = LEFT - 16; s.put(shouldered(l, 600 - l, LOW_, HIGH_, 5 / 7)); s.put(shouldered(l + s.V, 600 - l - s.V, LOW_ + s.B, HIGH_ - s.B, 3 / 4), True)
+        else: l = LEFT - 16; s.put(shouldered(l, 600 - l, LOW_, HIGH_, shared.SHOULDER)); s.put(shouldered(l + s.V, 600 - l - s.V, LOW_ + s.B, HIGH_ - s.B, 3 / 4), True)
         if c == '0': s.gem(MID, 355, z(178, 158), z(178, 158) * TILT)
-        if c == 'Q': lean = radians(33.3); w, x, low = s.V / cos(lean), MID + 20, z(-42, -57); d = (231 - low) * tan(lean); s.poly([(x - w / 2, 231), (x + w / 2, 231), (x + w / 2 + d, low), (x - w / 2 + d, low)])
+        if c == 'Q': lean = radians(shared.LEAN); w, x, low = s.V / cos(lean), MID + 20, z(-42, -57); d = (231 - low) * tan(lean); s.poly([(x - w / 2, 231), (x + w / 2, 231), (x + w / 2 + d, low), (x - w / 2 + d, low)])
     @on('D')
     def D_(s, z, c): l, r = z(84, 70), z(558, 562); s.box(l, 0, l + s.V, CAP); lobe(s, l, r, 0, CAP, CROWN, r - 258)
     def cup(s, l, r, lo, hi, stop=None, inner=None, lean=0):
@@ -315,14 +316,14 @@ def strokes(track):
         if s.plain:
             for ring in pair(s, z): whole(s, *ring)
             return
-        for (l, r, lo, hi), wide, move, up, down in zip(pair(s, z), (1.037 * .89 / z(.9, .92), 1.037), (.009, -.01), ((.6, .6), (.62, .5)), ((.62, .5), (.6, .6))):
+        for (l, r, lo, hi), wide, move, up, down in zip(pair(s, z), (shared.SEAT * shared.HEAD / z(.9, .92), shared.SEAT), (shared.RISES, shared.SINKS), ((.6, .6), (.62, .5)), ((.62, .5), (.6, .6))):
             half = (r - l) / 2 * wide; y = (lo + hi) / 2 + (hi - lo) * move; s.put(ring_of(MID - half, MID + half, lo, hi, y, up, down)); s.put(ring_of(MID - half + s.V, MID + half - s.V, lo + s.B, hi - s.B, y, (.62, .6), (.62, .6)), True)
     @on('C')
     def C_(s, z, c): bitten(s, 42, 558, LOW_, HIGH_, z(528, 526), z(182, 184), CROWN, (OPEN, OPEN))
     @on('G')
     def G_(s, z, c):
         o, i = ovals = oval(42, 558, LOW_, HIGH_, CROWN), oval(42 + s.V, 558 - s.V, LOW_ + s.B, HIGH_ - s.B, CROWN); a, b = slanted(ovals, 1, z(528, 526), OPEN); above, inside = till(o[0], a)[1], till(i[0], b)[1]
-        T, top = s.B, HIGH_ / 2; r = 42 + (above[0][0] - 42) * 1.05; near = lambda e: [(MID + (x - MID) * (1 - (558 - r) / (e[-1][0] - MID)), y) for x, y in e]; swap = lambda e: [(y, x) for x, y in e]; low, rise = swap(till(swap(near(o[3])), r - T)[0]), till(near(i[3]), top - T)[0]
+        T, top = s.B, HIGH_ / 2; r = 42 + (above[0][0] - 42) * shared.BASIS; near = lambda e: [(MID + (x - MID) * (1 - (558 - r) / (e[-1][0] - MID)), y) for x, y in e]; swap = lambda e: [(y, x) for x, y in e]; low, rise = swap(till(swap(near(o[3])), r - T)[0]), till(near(i[3]), top - T)[0]
         s.put([above, o[1], o[2], low, [low[-1], (r - T, 0)], [(r - T, 0), (r, 0)], [(r, 0), (r, top)], [(r, top), (MID, top)], [(MID, top), (MID, top - T)], [(MID, top - T), rise[-1]], *(back(e) for e in (rise, i[2], i[1], inside)), [inside[0], above[0]]])
 
     def headed(s, z, *way):
@@ -348,7 +349,7 @@ def strokes(track):
         if s.plain:
             end, lean = 294, turn(.5); l = sweep(s, LEFT, RIGHT, LOW_, LOW_ + BOWL, STOP, end); d, w = (CAP - end) * lean, across(s, lean, 1)
             s.poly([(l, end), (l + d, CAP), (l + d + w, CAP), (l + w, end)]); s.box(l + d, CAP - s.B, z(520, 530), CAP); return
-        l, r, low, top = LEFT - 4, RIGHT + 2, LOW_, LOW_ + BOWL; y = (low + top) / 2; ray, lean = tan(radians(22.2)), tan(radians(3.33)); arc = lambda x, h: [(MID, h), (MID + (x - MID) * s.round, h), (x, y + (h - y) * s.round), (x, y)]
+        l, r, low, top = LEFT - shared.BOWL[0], RIGHT + shared.BOWL[1], LOW_, LOW_ + BOWL; y = (low + top) / 2; ray, lean = tan(radians(shared.RAY)), tan(radians(shared.STEM)); arc = lambda x, h: [(MID, h), (MID + (x - MID) * s.round, h), (x, y + (h - y) * s.round), (x, y)]
         def cut(c, way):
             a, b = 0, 1
             for _ in range(50):
@@ -357,7 +358,7 @@ def strokes(track):
         over, under, high, deep = cut(arc(l, low), -1), cut(arc(l + s.V, low + s.B), -1), cut(arc(l, top), 1), cut(arc(l + s.V, top - s.B), 1)
         s.put([[over[3], under[3]], back(under), arc(r - s.V, low + s.B), back(arc(r - s.V, top - s.B)), deep, [deep[3], high[3]], back(high), arc(r, top), back(arc(r, low)), over])
         b, by = deep[3]; xr = b + (CAP - by) * lean; x = xr - s.V; a = (x - (CAP - y - MID * ray) * lean) / (1 + ray * lean)
-        s.poly([(a, y + (MID - a) * ray), (x, CAP), (xr, CAP), (b, by)]); s.box(x, CAP - s.B, r - (r - l) * .1, CAP)
+        s.poly([(a, y + (MID - a) * ray), (x, CAP), (xr, CAP), (b, by)]); s.box(x, CAP - s.B, r - (r - l) * shared.BAR, CAP)
 
     def loop(s, l, r, lo, hi, f=1):
         m = (l + r) / 2
@@ -366,9 +367,10 @@ def strokes(track):
     @on('PRB')
     def P_(s, z, c):
         l, r, hip = z(62, 52) if c == 'B' else z(84, 70), z(548, 554), HIP - s.B / 2; s.box(l, 0, l + s.V, CAP)
-        if c == 'B': lobe(s, l, z(546, 548), WAIST - s.B / 2, CAP); lobe(s, l, z(566, 572), 0, WAIST + s.B / 2)
+        if c == 'B': wide = z(566, 572); lobe(s, l, l + (wide - l) / shared.BASIS, WAIST - s.B / 2, CAP); lobe(s, l, wide, 0, WAIST + s.B / 2)
         else: lobe(s, l, r, hip, CAP)
-        if c == 'R': lean = tan(radians(33.3)); w = s.V / cos(radians(33.3)); foot = l + (r - l) * 1.05; s.poly([(foot - w - HIP * lean, HIP), (foot - HIP * lean, HIP), (foot, 0), (foot - w, 0)])
+        if c == 'R': leg(s, l, r, HIP)
+    def leg(s, l, r, hip): lean = tan(radians(shared.LEAN)); w = s.V / cos(radians(shared.LEAN)); foot = l + (r - l) * shared.BASIS; s.poly([(foot - w - hip * lean, hip), (foot - hip * lean, hip), (foot, 0), (foot - w, 0)])
 
     @on('69')
     def nine(s, z, c):

@@ -81,8 +81,8 @@ def based(font):
     names, table, hmtx = font.getBestCmap(), font['glyf'], font['hmtx']; rows = {}
     for tag, a, b in (('hani', 0x4e00, 0xa000), ('hang', 0xac00, 0xd7a4), ('kana', 0x3041, 0x30fb)):
         inked = [names[c] for c in range(a, b) if c in names]; rows[tag] = [round(mean(getattr(table[n], k) for n in inked)) for k in ('yMin', 'yMax', 'xMin', 'xMax')] + [round(mean(hmtx[n][0] for n in inked))]
-    foot = round(sum(rows['hani'][:2]) / 2) - 500; rows |= {'DFLT': rows['hani'], 'latn': rows['hani']}; line = lambda tag: f"{tag} {'romn' if tag == 'latn' else 'ideo'} "
-    across = ', '.join(f'{line(t)}{low} {high} {foot} {foot + 1000} 0' for t, (low, high, *_) in sorted(rows.items())); down = ', '.join(f'{line(t)}{left} {right} 0 {wide} {-foot}' for t, (_, _, left, right, wide) in sorted(rows.items())); tags = 'icfb icft ideo idtp romn'
+    foot = round(sum(rows['hani'][:2]) / 2) - font['head'].unitsPerEm // 2; rows |= {'DFLT': rows['hani'], 'latn': rows['hani']}; line = lambda tag: f"{tag} {'romn' if tag == 'latn' else 'ideo'} "
+    across = ', '.join(f'{line(t)}{low} {high} {foot} {foot + font['head'].unitsPerEm} 0' for t, (low, high, *_) in sorted(rows.items())); down = ', '.join(f'{line(t)}{left} {right} 0 {wide} {-foot}' for t, (_, _, left, right, wide) in sorted(rows.items())); tags = 'icfb icft ideo idtp romn'
     addOpenTypeFeaturesFromString(font, f'table BASE {{ HorizAxis.BaseTagList {tags}; HorizAxis.BaseScriptList {across}; VertAxis.BaseTagList {tags}; VertAxis.BaseScriptList {down}; }} BASE;', tables=['BASE'])
 
 def anchors(font, kern, boxes=None, tabular=()):

@@ -62,6 +62,9 @@ def broken():
         if not round_ or max(abs(v - V * MORE) for v in round_) > 1: out.append(f'a round dot of the sans is not {MORE} of the stroke at {w}')
         k = draw(',', w)[0]; e = [tuple(b - a for a, b in zip(c[0], c[-1])) for c in k]
         if hypot(e[0][0] + e[2][0], e[0][1] + e[2][1]) > .01 or hypot(e[1][0] + e[3][0], e[1][1] + e[3][1]) > .01: out.append(f'the comma tapers at {w}')
+    for w in (300, 400, 600):
+        points = [p for k in draw('1', w) for p in ring(k)]; flag, foot = (min(x for x, y in points if (y > 300) == up) for up in (True, False))
+        if abs(flag - foot) > .5: out.append(f'the foot of the 1 at {w} begins at {foot:.0f}, its flag at {flag:.0f}')
     return out + needed()
 
 EVEN = dict.fromkeys('✓✗✕☐⌥⌃␣', 1) | dict.fromkeys('□◇', .9) | {'⌘': .72}

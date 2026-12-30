@@ -24,7 +24,7 @@ def slices():
     return {f'korean-{n}': s for n, s in enumerate([*out, *(''.join(late[i:i + REST]) for i in range(0, len(late), REST))], 1)}
 
 
-def known(family): return FAMILIES.get(family, NIGHT)
+def known(family): return dict(wide=1000, looks=[]) if family == 'GothicWeb' else FAMILIES.get(family, NIGHT)
 def named(ch): return f'uni{ord(ch):04X}'
 
 
@@ -52,12 +52,12 @@ def joined(points, table):
 
 
 def extended(font, family, made, weight=None, axis=None, segments=None):
-    font.ensureDecompiled(); shapes, rows, torn = made; wide = known(family)['wide']; model = Model(family, axis, segments); glyf, hmtx, varied = font['glyf'], font['hmtx'], 'fvar' in font; order = list(font.getGlyphOrder()); new, moves = {}, {}
+    font.ensureDecompiled(); shapes, rows, torn = made; big = font['head'].unitsPerEm // 1000; wide = known(family)['wide'] * big; larger = lambda sets: [[(x * big, y * big) for x, y in s] for s in sets]; model = Model(family, axis, segments); glyf, hmtx, varied = font['glyf'], font['hmtx'], 'fvar' in font; order = list(font.getGlyphOrder()); new, moves = {}, {}
     for name, looks in shapes.items():
-        sets = model.split([[p for r in look for p, _ in r] for look in looks]); ons = [[on for _, on in r] for r in looks[0]]; spots = iter(sets[0] if varied else model.at(sets, weight)); new[name] = glyph([[(next(spots), on) for on in r] for r in ons])
+        sets = larger(model.split([[p for r in look for p, _ in r] for look in looks])); ons = [[on for _, on in r] for r in looks[0]]; spots = iter(sets[0] if varied else model.at(sets, weight)); new[name] = glyph([[(next(spots), on) for on in r] for r in ons])
         if varied: moves[name] = model.tuples(sets, new[name].endPtsOfContours)
     for ch, row in rows.items():
-        sets = model.split([[spots[m] for _, spots in row] for m in range(len(row[0][1]))]); g = pointed(list(zip([n for n, _ in row], sets[0] if varied else model.at(sets, weight)))); new[named(ch)] = g
+        sets = larger(model.split([[spots[m] for _, spots in row] for m in range(len(row[0][1]))])); g = pointed(list(zip([n for n, _ in row], sets[0] if varied else model.at(sets, weight)))); new[named(ch)] = g
         if varied: moves[named(ch)] = model.tuples(sets, list(range(len(row))), True)
         elif ch in torn: new[named(ch)] = (g,)
     font.setGlyphOrder(order + list(new)); glyf.setGlyphOrder(font.getGlyphOrder())
@@ -78,7 +78,7 @@ def extended(font, family, made, weight=None, axis=None, segments=None):
 
 
 def small(font, codes):
-    options = light(font); options.layout_features = []
+    options = light(font); options.layout_features = ['rvrn']
     tool = subset.Subsetter(options); tool.populate(unicodes=codes); tool.subset(font); return font
 
 

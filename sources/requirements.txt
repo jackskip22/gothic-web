@@ -5,3 +5,4 @@ opentype-sanitizer==9.2.0
 shapely==2.2.0
 skia-pathops==0.9.2
 uharfbuzz==0.57.0
+scipy==1.18.1

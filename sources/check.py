@@ -12,13 +12,15 @@ from rules import DOWN, HANG, ROUND, SHAPES, STYLES, SYMBOLS, UP
 from interface.build import letters as interface
 from korean.laws import ALL as KOREAN, drawings, firm, jobs as korean, judged, looked, twins
 from interface.rules import WEIGHTS
+from interface.laws import moved
 from mono.laws import broken, leaning
+from mono.tied import WEIGHTS as TIED, checked, jogged
 from mono.lean import STEP
 from mono.japanese import CELL, signs as eastern, width
 from mono.laws_japanese import broken as astray, sound as true
 from mono.shaped import accents, shaper
 from mono.world import SAME, STRESSED, script
-from mono.rules import EMPTY, LINE, MORE, TERMINAL, LOOSE, NEEDS, RANGES, WORLD, SPARE, WEIGHTS as CODE, WIDE, characters
+from mono.rules import BIG, EMPTY, LINE, MORE, TERMINAL, LOOSE, NEEDS, RANGES, WORLD, SPARE, WEIGHTS as CODE, WIDE, characters
 
 hangul = set(KOREAN)
 ALIKE = {'ヘへ', 'ベべ', 'ペぺ', '＠@', 'lI', 'ĐÐ', '‚,', 'ȚŢ', 'țţ', 'ŢȚ', 'ţț', '\ue0bf\ue0b9', '\ue0bd\ue0bb'}
@@ -31,6 +33,10 @@ if wide != even: bad.append('not the same letters: ' + ''.join(map(chr, sorted(w
 files = sorted(p for p in (root / 'fonts').rglob('*') if p.is_file())
 def opened(path):
     out = [f'{path.name}: refused by ots'] if ots.sanitize(str(path), capture_output=True).returncode else []; TTFont(path).ensureDecompiled(); return out
+
+def big(font): return font['head'].unitsPerEm / 1000
+def drawn(font, shapes, name):
+    pen = DecomposingRecordingPen(shapes); shapes[name].draw(pen); k = big(font); pen.value = [(what, tuple(p and (p[0] / k, p[1] / k) for p in points)) for what, points in pen.value]; return pen
 
 def rings(pen):
     ring = []
@@ -53,10 +59,10 @@ def face(task):
     path, wanted, line, low, high = task; bad, widths = [], {}
     font = TTFont(path); names, shapes, seen = font.getBestCmap(), font.getGlyphSet(), {}
     if wanted - set(names): bad.append(f'{path.name}: missing ' + ''.join(map(chr, wanted - set(names))))
-    if (font['hhea'].ascent, font['hhea'].descent, font['hhea'].lineGap, font['OS/2'].sTypoAscender, font['OS/2'].sTypoDescender, font['OS/2'].usWinAscent, -font['OS/2'].usWinDescent) != line: bad.append(f'{path.name}: line')
+    if (font['hhea'].ascent, font['hhea'].descent, font['hhea'].lineGap, font['OS/2'].sTypoAscender, font['OS/2'].sTypoDescender, font['OS/2'].usWinAscent, -font['OS/2'].usWinDescent) != tuple(v * big(font) for v in line): bad.append(f'{path.name}: line')
     kerning = hashlib.sha1(font.getTableData('GPOS')).hexdigest() if 'GPOS' in font else ''
     for code in sorted(wanted & set(names)):
-        ch, name = chr(code), names[code]; pen = DecomposingRecordingPen(shapes); shapes[name].draw(pen); full = font['hmtx'][name][0]
+        ch, name = chr(code), names[code]; pen = drawn(font, shapes, name); full = font['hmtx'][name][0] / big(font)
         spots = [p for _, points in pen.value for p in points if p]
         if not spots: bad.append(f'{path.name}: empty {ch}'); continue
         xs, ys = [x for x, _ in spots], [y for _, y in spots]
@@ -117,13 +123,13 @@ def kink(ring, wide=25):
 def curved(path):
     bad = []; font = TTFont(path); shapes, names = font.getGlyphSet(), {c: n for c, n in font.getBestCmap().items() if chr(c) not in hangul}; shear = STEP if 'Italic' in path.name else 0; w = font['OS/2'].usWeightClass
     for code in names:
-        pen = DecomposingRecordingPen(shapes); shapes[names[code]].draw(pen); runs = list(bends(pen)); ch = chr(code)
+        pen = drawn(font, shapes, names[code]); runs = list(bends(pen)); ch = chr(code)
         if (off := max((kink(r, 7 if code in east else 25) for r in runs), default=0)) >= 3 and ch not in 'gĝğġģ': bad.append(f'{path.name}: a bend of {off:.1f} in {ch}')
         for table, want, tol in CUTS:
             if ch in table and len([1 for ring in runs for cut, _ in ends(ring, shear) if abs(cut - want) < tol]) < table.count(ch): bad.append(f'{path.name}: an end missing or not at {want} in {ch}')
         if ch in 'aª' and not any(cut < 1 if w <= (400 if ch == 'a' else 300) else 3 < cut < 23 for ring in runs for cut, _ in ends(ring, shear)): bad.append(f'{path.name}: arm end out of range in {ch}')
     bad += [f'{path.name}: {a} is a copy of {b}, not a reference' for a, b in SAME.items() if not font['glyf'][names[ord(a)]].isComposite() or font['glyf'][names[ord(a)]].components[0].glyphName != names[ord(b)]]
-    if any(font['hmtx'][n][0] != (0 if c in LOOSE else CELL if c == 0x3000 else width(chr(c)) if c in east else WIDE) for c, n in names.items()) or set(names) != set(characters()) | east | {0x3000}: bad.append(f'{path.name}: another width or other letters')
+    if any(font['hmtx'][n][0] != (0 if c in LOOSE else CELL * big(font) if c == 0x3000 else width(chr(c)) * big(font) if c in east else WIDE) for c, n in names.items()) or set(names) != set(characters()) | east | {0x3000}: bad.append(f'{path.name}: another width or other letters')
     return bad + accents(path)
 
 def dressed(path):
@@ -162,11 +168,11 @@ line = UP, -DOWN, 0, UP, -DOWN, UP, -HANG; fonts = sorted((root / 'fonts/ttf').g
 mono = [p for p in fonts if p.name.startswith('GothicWebMono-')]; web = [p for p in fonts if p.name.startswith('GothicWeb-')]
 with Pool() as pool:
     sound = pool.map_async(opened, sorted(files, key=lambda p: -p.stat().st_size), 1); laws = [pool.apply_async(f) for f in (broken, leaning, astray)]; strokes = pool.map_async(true, list(dict.fromkeys(eastern())), 24)
-    looks = [family(pool, [p for p in fonts if p not in mono and p not in web], wide, len(STYLES), line), family(pool, web, even, len(WEIGHTS), line), family(pool, mono, code | east, 2 * len(CODE), (*LINE, 0, *LINE, SPARE[0], -SPARE[1]), -345, 966)]
-    curves = pool.map_async(curved, mono, 1); weights = pool.map_async(ink, [root / f'fonts/ttf/GothicWebMono-{look}.ttf' for look in ('Light', 'SemiBold', 'LightItalic', 'SemiBoldItalic')], 1)
+    held = pool.apply_async(moved, [root / 'fonts/variable/GothicWeb[wght].ttf']); looks = [family(pool, [p for p in fonts if p not in mono and p not in web], wide, len(STYLES), line), family(pool, web, even, len(WEIGHTS), line), family(pool, mono, code | east, 2 * len(CODE), tuple(v / BIG for v in (*LINE, 0, *LINE, SPARE[0], -SPARE[1])), -345, 966)]
+    jogs = pool.map_async(jogged, [(p, [chr(c) for c in characters() if c not in EMPTY and script(c) != 'terminal' and c != 0x20a6]) for p in mono], 1); ties = pool.map_async(checked, [(root / f'fonts/variable/GothicWebMono{slope}[wght].ttf', w, [chr(c) for c in characters() if c not in EMPTY and script(c) != 'terminal' and not 0x2190 <= c < 0x2800]) for slope in ('', '-Italic') for w in TIED], 1); curves = pool.map_async(curved, mono, 1); weights = pool.map_async(ink, [root / f'fonts/ttf/GothicWebMono-{look}.ttf' for look in ('Light', 'SemiBold', 'LightItalic', 'SemiBoldItalic')], 1)
     signs = pool.imap_unordered(looked, korean(root), 1); firmness = pool.map_async(firm, drawings(), 1); alike = pool.map_async(twins, fonts, 1); tables = pool.map_async(dressed, [p for p in files if 'webfonts' not in p.parts], 1)
     for look in looks: joined(*look)
-    for part in (*sound.get(), *curves.get(), *strokes.get(), *(l.get() for l in laws)): bad += part
+    for part in (held.get(), *sound.get(), *curves.get(), *ties.get(), *jogs.get(), *strokes.get(), *(l.get() for l in laws)): bad += part
     light, heavy, *slanted = weights.get(); bad += judged(signs, root)
     for part in (*firmness.get(), *alike.get(), *tables.get()): bad += part
 for code, much, heavy in [(c, much, b) for a, b in ((light, heavy), slanted) for c, much in a.items()]:
