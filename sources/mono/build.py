@@ -125,7 +125,7 @@ def variable(sets=(RANGES, NEEDS, WORLD, TERMINAL, MORE), italic=False, east=Non
     if italic: font['name'].setName(f'{PLAIN}Italic', 25, 3, 1, 0x409)
     return font
 
-def listed(data, to): font = TTFont(BytesIO(data), recalcTimestamp=False); tongues = font['meta'] = newTable('meta'); tongues.data = {'dlng': 'Cyrl, Grek, Latn', 'slng': 'Cyrl, Grek, Latn'}; font.save(to)
+def listed(data, to): font = TTFont(BytesIO(data), recalcTimestamp=False); tongues = font['meta'] = newTable('meta'); tongues.data = {'dlng': 'Cyrl, Grek, Latn', 'slng': 'Cyrl, Grek, Latn'}; [font['name'].setName('Copyright 2026 The Gothic Web Project Authors (https://github.com/jackskip22/gothic-web)', 0, r.platformID, r.platEncID, r.langID) for r in font['name'].names if r.nameID == 0]; font.save(to)
 
 def family(out, east, italic=False):
     file = out / 'fonts/variable' / whole(italic); mark, how_ = ('Italic', 'font-style:italic;') if italic else ('', ''); variable(italic=italic, east=east).save(file); latin = BytesIO(); variable(italic=italic, to=out / 'sources/ufo').save(latin); listed(latin.getvalue(), out / 'fonts/google' / whole(italic)); before = BytesIO(); variable((RANGES,), italic).save(before)

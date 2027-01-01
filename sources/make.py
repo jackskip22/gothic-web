@@ -129,7 +129,7 @@ def named(ch): return ('uni%04X' if ord(ch) < 0x10000 else 'u%X') % ord(ch)
 
 def titled(fb, family, look, number=VERSION):
     plain = family.replace(' ', ''); own = look in ('Regular', 'Bold', 'Italic')
-    fb.setupNameTable(dict(copyright='Copyright 2026 The Gothic Web Project Authors (https://github.com/jackskip22/gothic-web)', familyName=family if own else f'{family} {look}', styleName=look if own else 'Regular', uniqueFontIdentifier=f'{plain}-{look} {number}', fullName=f'{family} {look}', version='Version ' + number, psName=f'{plain}-{look}', designer='Jack Skipworth', vendorURL='https://rapier.website', licenseDescription='This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org', licenseInfoURL='https://openfontlicense.org'))
+    fb.setupNameTable(dict(copyright='Copyright 2026 Jack Skipworth (https://rapier.website)', familyName=family if own else f'{family} {look}', styleName=look if own else 'Regular', uniqueFontIdentifier=f'{plain}-{look} {number}', fullName=f'{family} {look}', version='Version ' + number, psName=f'{plain}-{look}', designer='Jack Skipworth', vendorURL='https://rapier.website', licenseDescription='This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org', licenseInfoURL='https://openfontlicense.org'))
     if not own: fb.font['name'].setName(family, 16, 3, 1, 0x409); fb.font['name'].setName(look, 17, 3, 1, 0x409)
 
 def sliced(path, out, file, family, weight, slices=SLICES):

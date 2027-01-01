@@ -1,4 +1,4 @@
-Copyright 2026 The Gothic Web Project Authors (https://github.com/jackskip22/gothic-web)
+Copyright 2026 Jack Skipworth (https://rapier.website)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
