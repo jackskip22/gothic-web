@@ -164,19 +164,35 @@ def ink(path):
         pen = AreaPen(shapes); shapes[name].draw(pen); out[code] = abs(pen.value)
     return out
 
+def placed_signs(path):
+    from fontTools.pens.boundsPen import BoundsPen
+    from mono.heights import BOXES, SIDE, SLANTS, one_head
+    font = TTFont(path); cmap, k, out = font.getBestCmap(), big(font), []
+    for at in [{'wght': w} for w in CODE] if 'fvar' in font else [None]:
+        shapes = font.getGlyphSet(location=at); where = f'{path.name}{" at %d" % at["wght"] if at else ""}'
+        def ends(c): pen = BoundsPen(shapes); shapes[cmap[ord(c)]].draw(pen); return [v / k for v in pen.bounds]
+        x = ends('x')[3]
+        for signs, high in (({*SLANTS} | {*'→←+'}, x), (BOXES, SIDE)):
+            for c in signs:
+                left, low, right, top = ends(c)
+                if abs(low) > 1.5 or abs(top - high) > 1.5 or 'Italic' not in path.name and (left < -2 or right > 602): out.append(f'{where}: {c} runs from {low:.1f} to {top:.1f}, {left:.0f} to {right:.0f} across')
+        out += [f'{where}: {fault}' for fault in one_head(shapes, cmap, k)]
+    return out
+
 line = UP, -DOWN, 0, UP, -DOWN, UP, -HANG; fonts = sorted((root / 'fonts/ttf').glob('*.ttf')); code = {c for c in characters() if c not in EMPTY}; east = {ord(c) for c in eastern()}
 mono = [p for p in fonts if p.name.startswith('GothicWebMono-')]; web = [p for p in fonts if p.name.startswith('GothicWeb-')]
 with Pool() as pool:
     sound = pool.map_async(opened, sorted(files, key=lambda p: -p.stat().st_size), 1); laws = [pool.apply_async(f) for f in (broken, leaning, astray)]; strokes = pool.map_async(true, list(dict.fromkeys(eastern())), 24)
     held = pool.apply_async(moved, [root / 'fonts/variable/GothicWeb[wght].ttf']); looks = [family(pool, [p for p in fonts if p not in mono and p not in web], wide, len(STYLES), line), family(pool, web, even, len(WEIGHTS), line), family(pool, mono, code | east, 2 * len(CODE), tuple(v / BIG for v in (*LINE, 0, *LINE, SPARE[0], -SPARE[1])), -345, 966)]
     jogs = pool.map_async(jogged, [(p, [chr(c) for c in characters() if c not in EMPTY and script(c) != 'terminal' and c != 0x20a6]) for p in mono], 1); ties = pool.map_async(checked, [(root / f'fonts/variable/GothicWebMono{slope}[wght].ttf', w, [chr(c) for c in characters() if c not in EMPTY and script(c) != 'terminal' and not 0x2190 <= c < 0x2800]) for slope in ('', '-Italic') for w in TIED], 1); curves = pool.map_async(curved, mono, 1); weights = pool.map_async(ink, [root / f'fonts/ttf/GothicWebMono-{look}.ttf' for look in ('Light', 'SemiBold', 'LightItalic', 'SemiBoldItalic')], 1)
+    anew = pool.map_async(placed_signs, [*mono, *(root / 'fonts/variable').glob('GothicWebMono*.ttf'), *(root / 'fonts/otf').glob('GothicWebMono*.otf')], 1)
     signs = pool.imap_unordered(looked, korean(root), 1); firmness = pool.map_async(firm, drawings(), 1); alike = pool.map_async(twins, fonts, 1); tables = pool.map_async(dressed, [p for p in files if 'webfonts' not in p.parts], 1)
     for look in looks: joined(*look)
-    for part in (held.get(), *sound.get(), *curves.get(), *ties.get(), *jogs.get(), *strokes.get(), *(l.get() for l in laws)): bad += part
+    for part in (*anew.get(), held.get(), *sound.get(), *curves.get(), *ties.get(), *jogs.get(), *strokes.get(), *(l.get() for l in laws)): bad += part
     light, heavy, *slanted = weights.get(); bad += judged(signs, root)
     for part in (*firmness.get(), *alike.get(), *tables.get()): bad += part
 for code, much, heavy in [(c, much, b) for a, b in ((light, heavy), slanted) for c, much in a.items()]:
-    if much and heavy[code] < 1.195 * much and not 0x2580 <= code < 0x25a0 and code not in SOLID and chr(code) not in '▲▶▼◀●■▪◆§【】〓': bad.append(f'Mono: {chr(code)} is hardly bolder in SemiBold, {heavy[code] / much:.2f}')
+    if much and heavy[code] < 1.195 * much and not 0x2580 <= code < 0x25a0 and code not in SOLID and chr(code) not in '▲▶▼◀●■▪◆❖⬥§【】〓': bad.append(f'Mono: {chr(code)} is hardly bolder in SemiBold, {heavy[code] / much:.2f}')
 for name, signs in {name: {c for c in characters() if script(c) == name} for name in ('cyrillic', 'greek', 'terminal', 'all')}.items():
     for look in ('-Light', '-Regular', '-Medium', '-SemiBold', '-LightItalic', '-Italic', '-MediumItalic', '-SemiBoldItalic') if name != 'terminal' else ():
         piece = f'GothicWebMono{look}{"" if name == "all" else "-" + name}.woff2'

@@ -1,5 +1,6 @@
 import math
 from types import SimpleNamespace
+from .heights import LEVEL, LONG, SHORT, level
 from .italic import FORMS, leans
 from .lean import leaned
 from .more import more
@@ -540,10 +541,10 @@ def _swiss():
     return (G, track)
 SWISS, track = _swiss()
 
-def draw(c, w, plain=False, own=None, italic=False, straight=False):
+def draw(c, w, plain=False, own=None, italic=False, straight=False, small=False):
     c = SAME.get(c, c)
     s = Pen(w, plain, own)
-    s.take(c)
+    s.take({**SHORT, **LONG}.get(c, c))
     V, B = (s.V, s.B)
     m = 300
     v = V / 2
@@ -586,7 +587,9 @@ def draw(c, w, plain=False, own=None, italic=False, straight=False):
     if italic:
         z = lambda a, b: a + (b - a) * q
         e |= {k: lambda f=f: f(s, z) for k, f in FORMS.items()}
-        drawn = lambda *a: draw(*a, italic=True, straight=True)
+        drawn = lambda *a, **how: draw(*a, italic=True, straight=True, **how)
     e |= more(SimpleNamespace(**locals()), w, drawn, track)
+    e |= {a: e[b] for a, b in {**SHORT, **LONG}.items()}
     e[c]()
-    return leaned(s.P, V, B) if italic and not straight and leans(c) else s.P
+    if not plain and not small and c in LEVEL: s.P = level(c, s, V, B, lambda: draw('e', w, own=own))
+    return leaned(s.P, V, B) if italic and not straight and leans({**SHORT, **LONG}.get(c, c)) else s.P

@@ -4,6 +4,7 @@ from pathops import Path
 from shapely.geometry import Polygon
 from .italic import UPRIGHT
 from .lean import FLOOR, STEP
+from .heights import BOXES, OPEN
 from .letters import MORE, Pen, draw, stroke
 from .needs import PARTED, RAISED, SINK, SUNK, pen
 from .rules import MASTERS, NEEDS, characters
@@ -75,7 +76,7 @@ def needed():
     for w in (300, 400, 500, 600):
         V, B = stroke((w - 400) / 300); P = pen(V, B)
         for c, k in EVEN.items():
-            worst = thin(draw(c, w), P * k, P * k)
+            worst = thin(draw(c, w), *[min(P, OPEN) if c in BOXES else P * k] * 2)
             if worst > V * 5.5: out.append(f'{c} at {w}: a stroke thinner than its pen, {worst:.0f} units of it')
         if abs(P / V - 1) > .08: out.append(f'the box is not as heavy as the text at {w}')
         for low, high in SUNK.items():

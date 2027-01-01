@@ -36,6 +36,9 @@ def needs(t):
     def gem(half): return lambda: poly([(m - half, 355), (m, 355 + half), (m + half, 355), (m, 355 - half)])
     def pale(half): return even(lambda: path([(m - half + s.V * .7072, 355), (m, 355 + half - s.V * .7072), (m + half - s.V * .7072, 355), (m, 355 - half + s.V * .7072)], True), .9)
 
+    def hung(half, x=0, y=0): return [(m + x - half, 385 + y), (m + x, 385 + y + half), (m + x + half, 385 + y), (m + x, 385 + y - half)]
+    def four(): [poly(hung(125, *p)) for p in ((0, 167), (167, 0), (0, -167), (-167, 0))]
+
     def command():
         r, g = 82, 92 + s.V * .1
         for f in (1, -1):
@@ -106,7 +109,7 @@ def needs(t):
     return made | {
     '✓': even(lambda: tick(m + 4, 40, 580)), '✔': bold(lambda: tick(m + 4, 30, 600)), '✗': even(lambda: cross(m, 330, 540, turn(4))), '✘': bold(lambda: cross(m, 330, 520, turn(4))), '✕': even(lambda: cross(m, 300, 360, turn(4))), '✖': bold(lambda: cross(m, 300, 350, turn(4)), 136),
     '☐': task(), '☑': task(lambda: tick(m + 4, 318 - size * .37, size * .74)), '☒': task(lambda: cross(m, 318, size * .66, turn(4))),
-    '■': square(250), '□': hollow(250), '▪': square(124, 310), '▫': hollow(124, 310, .8), '◆': gem(292), '◇': pale(292), '◦': even(lambda: ring(m, 310, 128 + max(0, P - 88) * .5 - s.V / 2), .8),
+    '■': square(250), '□': hollow(250), '▪': square(124, 310), '▫': hollow(124, 310, .8), '◆': gem(292), '◇': pale(292), '❖': four, '⬥': lambda: poly(hung(206)), '⬦': even(lambda: path(hung(224 - s.V * .7072), True), .9), '◦': even(lambda: ring(m, 310, 128 + max(0, P - 88) * .5 - s.V / 2), .8),
     '⌘': even(command, .72), '⌥': even(option), '⌃': even(control), '⏎': even(enter, .8), '⌫': even(erase, .8), '⌦': lambda: mirrored(even(erase, .8)), '⎋': even(escape, .86), '␣': even(space), '⇪': even(lock, .72),
     '₺': lira, '₩': crossed('W', through(452, f=.72), through(306, f=.72), f=.86), '₿': bitcoin, '₸': tenge, '₦': crossed('N', through(432), through(278)), '₵': lambda: (old['C'](), post(322, -84, C + 84, .72)), '₡': lambda: (old['C'](), lean(242, -84, C + 84, .66), lean(394, -84, C + 84, .66)), '₲': lambda: (old['G'](), post(300, -84, C + 84, .72)), '₭': crossed('K', through(328, 4, 596)), '₮': lambda: (old['T'](), *[run([(130, y, 22), (470, y + 340 * turn(2), 22)], cut=(('x', 130), ('x', 470)), f=.78) for y in (196, 336)]), '℮': estimated,
     '∈': within, '∉': outside, '∋': lambda: mirrored(within), '⊂': open_, '⊃': lambda: mirrored(open_), '⊆': subset, '⊇': lambda: mirrored(subset), '∪': cup, '∩': lambda: turned(cup, 554), '∅': even(nothing), '∀': every, '∃': some,

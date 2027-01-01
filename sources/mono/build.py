@@ -16,6 +16,7 @@ from .files import ACCENTS, cut, otf, ranges, straight
 from make import SLICES, named, overlaps, pages, stat, titled, unhinted
 from . import japanese
 from .features import SCRIPTS, block, capital, composed, local, middle, placed, stacked
+from .heights import LONG
 from .lean import STEP
 from .ufo import write
 from .letters import draw
@@ -64,6 +65,8 @@ def spots(names, italic):
 def pointed(name, flags=0x204):
     g = Glyph(); g.numberOfContours = -1; c = GlyphComponent(); c.glyphName, c.x, c.y, c.flags = name, 0, 0, flags; g.components = [c]; return g
 
+def tall(signs): return block('case', [f'sub {signs[c]} by {n};' for n, c in LONG.items()])
+
 def stacked_dots(code):
     g = Glyph(); g.numberOfContours = -1; g.components = []
     for i in range(8):
@@ -81,6 +84,7 @@ def masters(sets, italic=False, east=None):
     frame = [[[a, b] for a, b in zip(r, r[1:] + r[:1])] for r in ([(80, 0), (80, 710), (520, 710), (520, 0)], [(140, 60), (460, 60), (460, 650), (140, 650)])]
     drawn = {'.notdef': glyphs([frame] * len(MASTERS))} | {n: glyphs([[]] * len(MASTERS) if c in EMPTY else [draw(chr(c), w, italic=italic) for w in MASTERS]) if chr(c) not in SAME else [pointed(names[ord(SAME[chr(c)])]) for _ in MASTERS] for c, n in names.items()}
     if NEEDS in sets: drawn |= {parted(c): glyphs([draw(parted(c), w) for w in MASTERS]) if (c - 0x2800).bit_count() == 1 else [stacked_dots(c) for _ in MASTERS] for c in BRAILLE}
+    drawn |= {n: glyphs([draw(n, w, italic=italic) for w in MASTERS]) for n in LONG}
     loose = {names[c] for c in LOOSE if c in names}; signs = {chr(c): n for c, n in names.items()}; put = stacked(spots(signs, italic), signs)
     wide = {}
     if east: names |= {ord(c): named(c) for c in east} | {0x3000: 'uni3000'}; wide = {named(c): round(japanese.width(c) * BIG) for c in east} | {'uni3000': round(japanese.CELL * BIG)}; drawn |= {named(c): glyphs(east[c], c not in japanese.WIDE) for c in east} | {'uni3000': glyphs([[]] * len(MASTERS))}
@@ -93,7 +97,8 @@ def masters(sets, italic=False, east=None):
         if east: fb.font['OS/2'].xAvgCharWidth = WIDE; fb.font['OS/2'].recalcUnicodeRanges(fb.font)
         fb.font['OS/2'].panose.bFamilyType = 2; fb.font['OS/2'].panose.bProportion = 9; pages(fb.font); unhinted(fb.font)
         fb.setupPost(isFixedPitch=1, underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800); slanted(fb.font, italic); by = STEP if italic else 0; gpos = gsub = ''
-        if NEEDS in sets: gpos = placed(signs, put, BIG, by) + capital(signs, lambda c: middle(draw(c, weight)), BIG, by) + block('ss02', [f"pos {signs[':']}' <0 {round(35 * BIG)} 0 0> {signs['=']};"]); gsub = SCRIPTS + composed(signs) + local(signs) + block('ss01', ['featureNames { name "Braille dots"; };', *(f'sub {signs[chr(c)]} by {parted(c)};' for c in BRAILLE)]); addOpenTypeFeaturesFromString(fb.font, gpos, tables={'GPOS', 'GDEF'}); addOpenTypeFeaturesFromString(fb.font, gsub, tables={'GSUB', 'name'})
+        if NEEDS in sets: gpos = placed(signs, put, BIG, by) + capital(signs, lambda c: middle(draw(c, weight)), BIG, by) + block('ss02', [f"pos {signs[':']}' <0 {round(35 * BIG)} 0 0> {signs['=']};"]); gsub = SCRIPTS + composed(signs) + local(signs) + tall(signs) + block('ss01', ['featureNames { name "Braille dots"; };', *(f'sub {signs[chr(c)]} by {parted(c)};' for c in BRAILLE)]); addOpenTypeFeaturesFromString(fb.font, gpos, tables={'GPOS', 'GDEF'}); addOpenTypeFeaturesFromString(fb.font, gsub, tables={'GSUB', 'name'})
+        else: gsub = tall(signs); addOpenTypeFeaturesFromString(fb.font, gsub, tables={'GSUB'})
         yield weight, fb.font, gsub + gpos
 
 def fixed(font, weight, style, italic=False):
@@ -124,10 +129,10 @@ def listed(data, to): font = TTFont(BytesIO(data), recalcTimestamp=False); tongu
 
 def family(out, east, italic=False):
     file = out / 'fonts/variable' / whole(italic); mark, how_ = ('Italic', 'font-style:italic;') if italic else ('', ''); variable(italic=italic, east=east).save(file); latin = BytesIO(); variable(italic=italic, to=out / 'sources/ufo').save(latin); listed(latin.getvalue(), out / 'fonts/google' / whole(italic)); before = BytesIO(); variable((RANGES,), italic).save(before)
-    drawn = {chr(c): [draw(chr(c), w, italic=italic) for w in MASTERS] for c in characters() if c not in EMPTY} | {parted(c): [draw(parted(c), w) for w in MASTERS] for c in BRAILLE} | east; drawn = {c: [large(P) for P in looks] for c, looks in drawn.items()}
+    drawn = {chr(c): [draw(chr(c), w, italic=italic) for w in MASTERS] for c in characters() if c not in EMPTY} | {parted(c): [draw(parted(c), w) for w in MASTERS] for c in BRAILLE} | {n: [draw(n, w, italic=italic) for w in MASTERS] for n in LONG} | east; drawn = {c: [large(P) for P in looks] for c, looks in drawn.items()}
     with Pool() as pool: pool.map(single, [(out, w, n, drawn, italic, latin.getvalue()) for w, n in WEIGHTS.items()], 1)
     loose = {ord(c) for c in LETTERS + STRESSED} | {c for c in characters() if c in LOOSE}; signs = set(characters((NEEDS,))) - loose; css = []
-    for name, codes, font, how in (('accents', loose, latin, ACCENTS), ('terminal', set(characters((TERMINAL,))), latin, ('ss01',)), *((name, {c for c in characters((WORLD, MORE)) if script(c) == name}, latin, ('kern',)) for name in ('cyrillic', 'greek')), ('signs', signs, latin, ('kern',)), ('more', {c for c in characters((MORE,)) if script(c) == 'all'}, latin, ('kern',)), ('all', set(characters((RANGES,))), before, ('kern',))):
+    for name, codes, font, how in (('accents', loose, latin, ACCENTS), ('terminal', set(characters((TERMINAL,))), latin, ('ss01',)), *((name, {c for c in characters((WORLD, MORE)) if script(c) == name}, latin, ('kern',)) for name in ('cyrillic', 'greek')), ('signs', signs, latin, ('kern',)), ('more', {c for c in characters((MORE,)) if script(c) == 'all'}, latin, ('kern',)), ('all', set(characters((RANGES,))), before, ('kern', 'case'))):
         font.seek(0)
         cut(TTFont(font, recalcTimestamp=False), out / 'fonts/webfonts' / f'{PLAIN}{mark}-{name}.woff2', codes, how); css.append(f"@font-face{{font-family:'{FAMILY}';{how_}font-weight:{ENDS[0]} {ENDS[1]};font-display:swap;src:url(fonts/webfonts/{PLAIN}{mark}-{name}.woff2) format('woff2');unicode-range:{ranges(codes)}}}")
     for name, codes in eastern(east):

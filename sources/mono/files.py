@@ -72,7 +72,7 @@ def otf(ttf, looks, stops, at, to, k=1):
         pen = T2CharStringPen(font['hmtx'][name][0], None); ch = name if name in looks else next((chr(c) for c, n in names.items() if n == name and chr(c) in looks), None)
         if ch:
             flat = Shape(); shapes[name].draw(flat.getPen(glyphSet=shapes)); path = outline(between(looks[ch], stops, at), abs(flat.area), .6 * k if eastern(ch) else .6 if k == 1 else .9)
-            if path is None: raise ValueError(f'{ttf}: {ch}')
+            if path is None: raise ValueError(f'{ttf}: {ch}, {abs(flat.area):.0f} in the TTF')
             drawn(path, pen) if not eastern(ch) else path.draw(pen)
         elif name == '.notdef':
             for r in ([(80, 0), (520, 0), (520, 710), (80, 710)], [(140, 60), (140, 650), (460, 650), (460, 60)]): r = [(x * k, y * k) for x, y in r]; pen.moveTo(r[0]); [pen.lineTo(p) for p in r[1:]]; pen.closePath()
